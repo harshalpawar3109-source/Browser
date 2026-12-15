@@ -154,6 +154,15 @@
     afterTheme,
     toggleZen,
     setLayout: (layout) => set({ layout }),
+    // Used by the assistant; only these keys, only valid values.
+    set: (patch) => {
+      const ok = {};
+      if (patch.layout === 'top' || patch.layout === 'vertical') ok.layout = patch.layout;
+      if (patch.density === 'comfortable' || patch.density === 'compact') ok.density = patch.density;
+      if (typeof patch.zen === 'boolean') ok.zen = patch.zen;
+      if (typeof patch.sound === 'boolean') ok.sound = patch.sound;
+      if (Object.keys(ok).length) set(ok);
+    },
     render,
   };
 })();

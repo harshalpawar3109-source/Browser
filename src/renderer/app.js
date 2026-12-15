@@ -11,6 +11,8 @@
   const Profiles = window.AuraProfiles;
   const Style = window.AuraStyle;
   const Sound = window.AuraSound;
+  const Assistant = window.AuraAssistant;
+  const Voice = window.AuraVoice;
   const Palette = window.AuraPalette;
   const Autofill = window.AuraAutofill;
 
@@ -92,8 +94,12 @@
     if (/^(https?|file|data|about):/i.test(s)) return s;
     if (/^localhost(:\d+)?([/?#].*)?$/i.test(s) || /^(\d{1,3}\.){3}\d{1,3}(:\d+)?([/?#].*)?$/.test(s)) return `http://${s}`;
     if (!/\s/.test(s) && /^[^\s/?#]+\.[a-z][a-z0-9-]{1,}(:\d+)?([/?#].*)?$/i.test(s)) return `https://${s}`;
+    return searchUrl(s);
+  }
+
+  function searchUrl(query) {
     const engine = ENGINES[settings.engine] || ENGINES.duckduckgo;
-    return engine.url.replace('%s', encodeURIComponent(s));
+    return engine.url.replace('%s', encodeURIComponent(String(query).trim()));
   }
 
   function hostOf(url) {
@@ -591,6 +597,14 @@
     updateChrome();
   }
 
+  // For the assistant: add (never remove) a bookmark for the active page.
+  function addBookmark() {
+    const tab = activeTab();
+    if (!tab || tab.url === NEWTAB) return false;
+    if (!bookmarks.some((b) => b.url === tab.url)) toggleBookmark();
+    return true;
+  }
+
   function renderBookmarks() {
     const bar = $('#bookmarks-bar');
     // The bar only appears once there is something on it.
@@ -965,6 +979,11 @@
     if (!text) { tab.view.stopFindInPage('clearSelection'); $('#find-count').textContent = '0/0'; return; }
     tab.view.findInPage(text, { forward, findNext: !fresh });
   }
+  function findText(text) {
+    openFind();
+    $('#find-input').value = text;
+    findStep(true, true);
+  }
   function wireFind() {
     $('#find-input').addEventListener('input', () => findStep(true, true));
     $('#find-input').addEventListener('keydown', (e) => {
@@ -1009,6 +1028,8 @@
       case 'themes': drawerOpen() ? closeDrawer() : openDrawer('themes'); break;
       case 'palette': closeDrawer(); Palette.toggle(); break;
       case 'zen': Style.toggleZen(); break;
+      case 'assistant': Assistant.toggle(); break;
+      case 'talk': Voice.talk(); break;
       case 'zoom-in': zoom(1); break;
       case 'zoom-out': zoom(-1); break;
       case 'zoom-reset': zoom(0); break;
@@ -1037,6 +1058,8 @@
     if (ctrl && e.shiftKey && k === 'k') return 'themes';
     if (ctrl && e.shiftKey && k === 'z') return 'zen';
     if (ctrl && !e.shiftKey && k === 'k') return 'palette';
+    if (ctrl && !e.shiftKey && k === 'j') return 'assistant';
+    if (ctrl && e.shiftKey && e.key === ' ') return 'talk';
     if (ctrl && e.key === 'Tab') return e.shiftKey ? 'prev-tab' : 'next-tab';
     if (ctrl && !e.shiftKey && !e.altKey) {
       if (k === 't') return 'new-tab';
@@ -1252,6 +1275,8 @@
     action('Add an account', 'Google, Microsoft, any email', () => { openDrawer('accounts'); }, 'sign in login gmail outlook profile');
     action('Settings', '', () => openDrawer('settings'), 'preferences options');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
+    action('Ask Aura', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat claude help summarise question', 7);
+    action('Talk to Aura', 'Ctrl Shift Space', () => Voice.talk(), 'voice speak microphone mic hey aura', 6);
     tabs.forEach((t) => items.push({ kind: 'Tab', title: t.title, hint: t.url === NEWTAB ? '' : hostOf(t.url), run: () => activateTab(t.id), weight: t.url === NEWTAB ? 1 : 10, keywords: t.url }));
     Themes.list.forEach((t) => items.push({ kind: 'Theme', title: t.name, hint: t.mood, run: () => chooseTheme(t.id, null), weight: 2, keywords: 'theme' }));
     Profiles.list().filter((p) => p.id !== Profiles.currentId).forEach((p) => items.push({ kind: 'Profile', title: p.name, hint: p.email, run: () => openProfileWindow(p.id), weight: 3, keywords: `profile account ${p.email}` }));
@@ -1287,6 +1312,28 @@
       emails: () => [...new Set([Profiles.current().email, ...Profiles.list().map((p) => p.email)]
         .filter((e) => e && Profiles.validEmail(e)))],
       avatarFor: (email) => Profiles.avatar(Profiles.list().find((p) => p.email === email) || Profiles.current(), 26),
+    });
+    Assistant.init({
+      store,
+      toast,
+      NEWTAB,
+      tabs: () => tabs,
+      activeTab,
+      createTab: (url) => createTab(url),
+      navigate: (url, tab) => navigate(url, tab),
+      closeTab,
+      activateTab,
+      runCommand,
+      zoom,
+      addBookmark,
+      findText,
+      chooseTheme: (id) => chooseTheme(id, null),
+      setStyle: (patch) => Style.set(patch),
+      settings: () => ({ ...settings }),
+      theme: () => currentTheme && currentTheme.id,
+      toUrl,
+      searchUrl,
+      hostOf,
     });
     renderProfileButton();
     renderAccounts();
@@ -1325,6 +1372,8 @@
     effect: () => Effects.type,
     profile: () => ({ ...Profiles.current(), partition: Profiles.partition }),
     toUrl,
+    assistant: { parseQuick: Assistant.parseQuick, ask: Assistant.ask, isOpen: Assistant.isOpen },
+    voice: { heard: Voice.heard, state: Voice.state, transcribe: Voice.transcribe, utterance: Voice.utterance },
   };
 
   boot();

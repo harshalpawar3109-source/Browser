@@ -1,12 +1,16 @@
 'use strict';
 
 const path = require('path');
-const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, systemPreferences } = require('electron');
+const { registerResourceScheme, serveResources } = require('./resources');
+const { registerAiIpc } = require('./ai');
 
 // Allow isolated profiles (used by the automated tests, handy for a "guest" profile too).
 if (process.env.AURA_USER_DATA) {
   app.setPath('userData', process.env.AURA_USER_DATA);
 }
+
+registerResourceScheme(); // before 'ready'
 
 const isMac = process.platform === 'darwin';
 const PARTITION_RE = /^persist:aura(-[a-z0-9]{4,40})?$/;
@@ -62,6 +66,8 @@ const PAGE_SHORTCUTS = {
 for (let i = 1; i <= 9; i++) PAGE_SHORTCUTS[`ctrl+${i}`] = `tab-${i}`;
 PAGE_SHORTCUTS['ctrl+k'] = 'palette';
 PAGE_SHORTCUTS['ctrl+shift+z'] = 'zen';
+PAGE_SHORTCUTS['ctrl+j'] = 'assistant';
+PAGE_SHORTCUTS['ctrl+shift+ '] = 'talk';
 
 function acceleratorFor(input) {
   const parts = [];
@@ -228,15 +234,42 @@ function hardenSession(ses) {
       callback({});
     }
   });
-  // Deny permission prompts we don't surface in the UI yet (camera, mic, geolocation...).
-  ses.setPermissionRequestHandler((_wc, permission, callback) => {
+  // Deny permission prompts we don't surface in the UI yet (camera, geolocation...). The microphone is only
+  // for Aura's own window (the voice assistant), audio only; web pages in tabs never get it.
+  ses.setPermissionRequestHandler((wc, permission, callback, details = {}) => {
+    if (permission === 'media') {
+      const types = details.mediaTypes || [];
+      callback(isChromeWindow(wc) && types.length > 0 && types.every((t) => t === 'audio'));
+      return;
+    }
     callback(['fullscreen', 'clipboard-sanitized-write', 'notifications'].includes(permission));
   });
 }
 app.on('session-created', hardenSession);
 
+function isChromeWindow(wc) {
+  if (!wc || wc.getType() !== 'window') return false;
+  try {
+    return new URL(wc.getURL()).protocol === 'file:';
+  } catch {
+    return false;
+  }
+}
+
+// macOS asks the user once for microphone access; elsewhere the OS doesn't gate it.
+ipcMain.handle('voice:mic-access', async (e) => {
+  if (!isChromeWindow(e.sender)) return false;
+  if (!isMac) return true;
+  const status = systemPreferences.getMediaAccessStatus('microphone');
+  if (status === 'granted') return true;
+  if (status === 'denied' || status === 'restricted') return false;
+  return systemPreferences.askForMediaAccess('microphone');
+});
+
 app.whenReady().then(() => {
   hardenSession(session.defaultSession);
+  serveResources(session.defaultSession);
+  registerAiIpc();
 
   createWindow();
   app.on('activate', () => {

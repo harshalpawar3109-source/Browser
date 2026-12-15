@@ -113,6 +113,45 @@ or an action such as *Zen mode*, *Vertical tabs* or *Add an account*.
 |---|---|
 | ![](docs/screenshots/vertical-aurora.png) | ![](docs/screenshots/palette.png) |
 
+## Aura assistant — AI and voice
+
+Press the sparkle button (or **Ctrl J**) to open Aura's assistant beside the page, or just say **“Hey Aura”**.
+It controls the browser for you: open sites, search, switch and close tabs, scroll, read and summarise the page,
+find text, click a link or button, bookmark, zoom, and change the theme or layout.
+
+![Aura assistant](docs/screenshots/assistant.png)
+
+**Two brains — pick one in the assistant's settings (the sliders icon):**
+
+| | Claude (recommended) | Local (Ollama) |
+|---|---|---|
+| What | Anthropic's Claude Opus 5.5 | any tool-capable model on your computer (llama3.2, qwen3, mistral…) |
+| Cost | pay-as-you-go API use on your own key | free |
+| Works offline | no | yes |
+| Setup | create an API key at [console.anthropic.com](https://console.anthropic.com/settings/keys) and paste it into the panel | install [Ollama](https://ollama.com), run `ollama pull llama3.2` once |
+
+The API key is encrypted with your system keychain (macOS Keychain, Windows DPAPI, Linux secret service) and
+never shown again. On a Linux machine without a keychain Aura refuses to store it; start Aura with the
+`ANTHROPIC_API_KEY` environment variable instead. Claude requests use Anthropic's server-side fallback, so a
+request Claude Opus 5.5 declines is retried on a fallback model.
+
+**No AI set up?** Simple commands still work instantly and offline: *open YouTube*, *search for…*, *new tab*,
+*close this tab*, *tab 3*, *go back*, *scroll down*, *zoom in*, *bookmark this*, *snowy theme*, *zen mode*,
+*vertical tabs*. They never reach an AI even when one is set up.
+
+**Voice.** Click the mic (or **Ctrl Shift Space**) and speak, or turn on *Listen for “Hey Aura”* in the
+assistant settings and say *“Hey Aura, open YouTube”*. Speech is turned into text **on your computer** by
+OpenAI's Whisper (tiny, English) running in WebAssembly; audio is never uploaded or saved. The model (~40 MB)
+downloads once from Hugging Face the first time you use voice, then works offline. With the wake word on, the
+microphone stays open (a dot on the mic button shows it) and each sound is checked locally, which costs a
+little CPU and battery; turn it off when you don't need it. Replies to spoken requests are read aloud
+(switch that off under *Speak replies*).
+
+**Safety rails.** Text on web pages is treated as information, never as instructions. Before the assistant
+clicks anything on a page you get an *Allow / Don't* card in the panel (highlighted when the button looks
+like paying, transferring, deleting or signing out). It is told never to type passwords, PINs, OTPs or card
+details. Web pages can't use the microphone at all; only Aura's own window can.
+
 ## The new-tab dashboard
 
 Frosted cards that pick up the current theme:
@@ -147,6 +186,8 @@ page with retry, session restore, pop-ups open as tabs, full-screen video, and a
 | Ctrl K | Command palette |
 | Ctrl Shift K | Theme gallery |
 | Ctrl Shift Z | Zen mode |
+| Ctrl J | Aura assistant |
+| Ctrl Shift Space | Talk to Aura |
 | F11 / F12 | Full screen / DevTools for the chrome |
 
 ## Run from source (developers)
@@ -188,7 +229,7 @@ release. Open the Releases page, check it, and press **Publish release**.
 
 ## Tests
 
-The suite drives the real Electron app with Playwright: 28 end-to-end checks.
+The suite drives the real Electron app with Playwright: 45 end-to-end checks (one, real voice, is opt-in).
 
 - **Core:** boot, all 12 themes and their effects, theme persistence, and the automatic modes.
 - **Browsing:** address-bar parsing (positive, negative and boundary inputs), tabs and shortcuts, bookmarks, the
@@ -200,8 +241,18 @@ The suite drives the real Electron app with Playwright: 28 end-to-end checks.
   *Not here* are remembered, *Forget* undoes a choice, and nothing is offered on insecure pages, pages without an
   email box, or when the feature is off.
 - **Style:** Style Studio settings surviving a restart, the Ctrl+K palette, Zen mode and the ambient-sound mapping.
+- **Assistant:** the panel and shortcuts; offline quick commands (what they understand, and what they must leave
+  to the AI); API-key and settings validation in the main process (malformed keys, non-string input, non-local
+  Ollama addresses, unsafe model names, over-long questions); the full Claude tool loop against a local
+  stand-in for the API (streamed tool calls, results sent back by id, request settings, caching-stable prompt);
+  invalid tool input never being run; a rejected key; the click confirmation, including a page that tries to
+  talk the AI into deleting an account; the Ollama loop; the wake-word logic; only Aura's window getting the
+  microphone; and the `aura-res://` resource scheme refusing anything off its allow-list.
+- **Real voice (opt-in):** `AURA_TEST_WHISPER=1` runs local Whisper end to end: synthesized speech
+  ([espeak-ng](https://github.com/espeak-ng/espeak-ng)) played into a fake microphone must open a tab, while
+  clicks, noise, *“Hey, open the window”* and other talk must not wake Aura. It downloads the speech model once.
 
-The weather tests use mocked Open-Meteo responses, so the suite runs offline.
+The weather and AI tests use local stand-ins (Open-Meteo, the Claude API, Ollama), so the suite runs offline.
 
 ```bash
 npm test
@@ -214,6 +265,11 @@ On a headless Linux box, wrap it in a virtual display: `xvfb-run -a npm test`.
 
 Aura has no Aura account, cloud sync, analytics or telemetry. History, bookmarks, tasks, stats and the email
 addresses you add as profiles are stored only on your computer. Sign-in happens on each provider's own page. The only service the interface itself contacts is Open-Meteo, and only after you enter a city.
+
+The assistant contacts the AI you chose only when you ask it something that isn't a simple command: Claude
+gets your question, the active tab's title and address, and — when it reads a page for you — that page's
+text. With Ollama nothing leaves your computer. Voice is transcribed locally; the one download is the speech
+model from Hugging Face. Conversations aren't saved.
 
 ## How it's built
 
@@ -229,6 +285,11 @@ src/renderer/sound.js   live Web Audio soundscapes, one per effect
 src/renderer/palette.js the Ctrl+K command palette
 src/renderer/autofill.js  email autofill: detects email boxes, asks in a bar, remembers per-site choices
 src/renderer/app.js     tabs, navigation, omnibox, bookmarks, settings, accounts pane, theme switching
+src/main/ai.js          the assistant's brain: Claude (official SDK) or Ollama, tool definitions + validation, encrypted key
+src/main/resources.js   aura-res:// — serves the speech runtime and caches the Whisper model on disk
+src/renderer/assistant.js the side panel, the browser tools the AI uses, offline quick commands
+src/renderer/voice.js   mic capture, voice-activity detection, "Hey Aura", spoken replies
+src/renderer/voice-worker.js Whisper speech-to-text in a worker (transformers.js + WebAssembly)
 ```
 
 **Add your own theme:** copy an object in `themes.js`, change the colours, fonts and `effect.type`
