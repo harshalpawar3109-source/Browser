@@ -30,22 +30,43 @@
     },
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.png"
     },
     "mac": {
       "target": [
-        "dmg"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.png",
-      "category": "public.app-category.productivity"
+      "category": "public.app-category.productivity",
+      "identity": "-"
     },
     "linux": {
       "target": [
-        "AppImage",
-        "deb"
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.png",
       "category": "Network"
@@ -53,6 +74,18 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
+    },
+    "artifactName": "Aura-${version}-${os}-${arch}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "harshalpawar3109-source",
+        "repo": "Browser",
+        "releaseType": "draft"
+      }
+    ],
+    "portable": {
+      "artifactName": "Aura-${version}-win-portable.${ext}"
     }
   },
   "dependencies": {
@@ -71,5 +104,10 @@
     "@playwright/test": "^1.66.0",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
+  },
+  "homepage": "https://github.com/harshalpawar3109-source/Browser",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/harshalpawar3109-source/Browser.git"
   }
 }

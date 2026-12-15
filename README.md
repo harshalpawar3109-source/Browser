@@ -7,6 +7,26 @@ weather outside** — when it snows where you are, Aura turns snowy on its own.
 
 ![Glacier theme with the new-tab dashboard](docs/screenshots/glacier.png)
 
+## Download
+
+Get the latest version from **[Releases](https://github.com/harshalpawar3109-source/Browser/releases/latest)**. It's free and open source (MIT).
+
+| Your computer | File to download |
+|---|---|
+| Mac with Apple silicon (M1–M4) | `Aura-…-mac-arm64.dmg` |
+| Mac with Intel | `Aura-…-mac-x64.dmg` |
+| Windows | `Aura-…-win-x64.exe` (installer) or `Aura-…-win-portable.exe` (no install) |
+| Linux | `Aura-…-linux-x86_64.AppImage` |
+
+**Opening it the first time.** Aura is an independent project and isn't signed with paid Apple or Microsoft
+certificates, so your system will warn you once:
+
+- **macOS:** drag Aura to Applications and open it. When macOS says it can't verify the developer, go to
+  **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app is "damaged", run
+  `xattr -dr com.apple.quarantine /Applications/Aura.app` in Terminal, then open it again.
+- **Windows:** if SmartScreen appears, click **More info → Run anyway**.
+- **Linux:** make the AppImage executable (`chmod +x Aura-*.AppImage`) and run it.
+
 ## Themes (12, built in)
 
 | Theme | Feel | Living backdrop |
@@ -76,7 +96,7 @@ page with retry, session restore, pop-ups open as tabs, full-screen video, and a
 | Ctrl Shift K | Theme gallery |
 | F11 / F12 | Full screen / DevTools for the chrome |
 
-## Run it
+## Run from source (developers)
 
 You need [Node.js](https://nodejs.org) **22.12 or newer** (the current Electron will not install on Node 20).
 Check with `node -v`. To upgrade on a Mac, use the LTS installer from nodejs.org, `brew install node@22`, or
@@ -98,14 +118,20 @@ npm install
 npm start
 ```
 
-### Make an installer
+### Make an installer yourself
+
+`npm run dist:mac`, `npm run dist:win` or `npm run dist:linux` builds into `dist/` on your own machine.
+
+### Publishing a release (maintainers)
+
+Bump `version` in `package.json`, commit, then push a matching tag, for example:
 
 ```bash
-npm run dist:win
+git tag v1.0.1 && git push origin v1.0.1
 ```
 
-That produces an installer and a portable `.exe` in `dist/`. Use `npm run dist:mac` on a Mac or
-`npm run dist:linux` for an AppImage / .deb.
+GitHub Actions runs the tests, builds the macOS, Windows and Linux installers and attaches them to a **draft**
+release. Open the Releases page, check it, and press **Publish release**.
 
 ## Tests
 
@@ -120,6 +146,11 @@ npm test
 
 On a headless Linux box, wrap it in a virtual display: `xvfb-run -a npm test`.
 `node scripts/screenshots.js` regenerates the images in `docs/screenshots`.
+
+## Privacy
+
+Aura has no accounts, analytics or telemetry. History, bookmarks, tasks and stats are stored only on
+your computer. The only service the interface itself contacts is Open-Meteo, and only after you enter a city.
 
 ## How it's built
 
