@@ -90,6 +90,8 @@ test.describe('assistant panel and quick commands', () => {
     await expect(page.getByTestId('ai-action').last()).toContainText('Sakura theme');
     await ask(page, 'new tab');
     await expect.poll(() => tabCount(page)).toBe(2);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await expect(page.getByTestId('ai-input')).toBeFocused(); // the new tab must not pull focus out of the panel
     await ask(page, 'tab 1');
     await expect.poll(() => page.evaluate(() => window.__aura.tabs().findIndex((t) => t.active))).toBe(0);
     await ask(page, 'vertical tabs');

@@ -212,6 +212,10 @@ npm install
 npm start
 ```
 
+**After pulling an update, run `npm install` again before `npm start`.** New features can bring new packages
+(the assistant added three). `npm start` checks for this first and stops with a clear message, rather than
+leaving you with Electron's "Cannot find module" error.
+
 ### Make an installer yourself
 
 `npm run dist:mac`, `npm run dist:win` or `npm run dist:linux` builds into `dist/` on your own machine.
@@ -229,7 +233,7 @@ release. Open the Releases page, check it, and press **Publish release**.
 
 ## Tests
 
-The suite drives the real Electron app with Playwright: 45 end-to-end checks (one, real voice, is opt-in).
+The suite drives the real Electron app with Playwright: 48 checks (one, real voice, is opt-in).
 
 - **Core:** boot, all 12 themes and their effects, theme persistence, and the automatic modes.
 - **Browsing:** address-bar parsing (positive, negative and boundary inputs), tabs and shortcuts, bookmarks, the
@@ -247,7 +251,10 @@ The suite drives the real Electron app with Playwright: 45 end-to-end checks (on
   stand-in for the API (streamed tool calls, results sent back by id, request settings, caching-stable prompt);
   invalid tool input never being run; a rejected key; the click confirmation, including a page that tries to
   talk the AI into deleting an account; the Ollama loop; the wake-word logic; only Aura's window getting the
-  microphone; and the `aura-res://` resource scheme refusing anything off its allow-list.
+  microphone; the `aura-res://` resource scheme refusing anything off its allow-list; and a new tab opened from
+  the assistant leaving your cursor in the assistant.
+- **Setup check:** `npm start`'s pre-flight check passes on a full install, names each missing package, and
+  rejects a Node.js one patch below the minimum.
 - **Real voice (opt-in):** `AURA_TEST_WHISPER=1` runs local Whisper end to end: synthesized speech
   ([espeak-ng](https://github.com/espeak-ng/espeak-ng)) played into a fake microphone must open a tab, while
   clicks, noise, *“Hey, open the window”* and other talk must not wake Aura. It downloads the speech model once.

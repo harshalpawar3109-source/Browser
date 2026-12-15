@@ -11,6 +11,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "prestart": "node scripts/check-setup.js",
     "start": "electron .",
     "test": "playwright test",
     "dist": "electron-builder",

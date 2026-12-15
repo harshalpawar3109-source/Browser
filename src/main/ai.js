@@ -14,8 +14,18 @@
 const fs = require('fs');
 const path = require('path');
 const { app, ipcMain, safeStorage, BrowserWindow } = require('electron');
-const Anthropic = require('@anthropic-ai/sdk').default;
-const { z } = require('zod');
+// Loaded defensively: if these packages are missing (an update pulled without "npm install"), the browser
+// must still start; only the assistant reports the problem.
+let Anthropic = null;
+let z = null;
+let loadError = null;
+try {
+  Anthropic = require('@anthropic-ai/sdk').default;
+  ({ z } = require('zod'));
+} catch (err) {
+  loadError = err;
+}
+const MISSING_PARTS = 'Aura\'s AI parts aren\'t installed yet. Quit Aura, run "npm install" in the Aura folder, then "npm start" again.';
 
 const CLAUDE_MODEL = 'claude-opus-5-5';
 const CLAUDE_MODEL_NAME = 'Claude Opus 5.5';
@@ -42,63 +52,63 @@ const TOOL_SPECS = {
     description: 'Open a web address. Use new_tab to keep the current page.',
     schema: { url: { type: 'string', description: 'Full URL or bare domain, e.g. "youtube.com"' }, new_tab: { type: 'boolean' } },
     required: ['url'],
-    zod: z.object({ url: z.string().min(1).max(2048), new_tab: z.boolean().optional() }),
+    zod: () => z.object({ url: z.string().min(1).max(2048), new_tab: z.boolean().optional() }),
   },
   web_search: {
     description: "Search the web with the user's chosen search engine.",
     schema: { query: { type: 'string' }, new_tab: { type: 'boolean' } },
     required: ['query'],
-    zod: z.object({ query: z.string().min(1).max(500), new_tab: z.boolean().optional() }),
+    zod: () => z.object({ query: z.string().min(1).max(500), new_tab: z.boolean().optional() }),
   },
   list_tabs: {
     description: 'List open tabs with their index, title, URL and which one is active.',
-    schema: {}, required: [], zod: z.object({}),
+    schema: {}, required: [], zod: () => z.object({}),
   },
   switch_tab: {
     description: 'Switch to the tab at this index (from list_tabs).',
     schema: { index: { type: 'integer', minimum: 0 } }, required: ['index'],
-    zod: z.object({ index: z.number().int().min(0).max(500) }),
+    zod: () => z.object({ index: z.number().int().min(0).max(500) }),
   },
   close_tab: {
     description: 'Close the tab at this index, or the active tab when no index is given.',
     schema: { index: { type: 'integer', minimum: 0 } }, required: [],
-    zod: z.object({ index: z.number().int().min(0).max(500).optional() }),
+    zod: () => z.object({ index: z.number().int().min(0).max(500).optional() }),
   },
-  new_tab: { description: 'Open a new empty tab.', schema: {}, required: [], zod: z.object({}) },
+  new_tab: { description: 'Open a new empty tab.', schema: {}, required: [], zod: () => z.object({}) },
   navigate: {
     description: 'Go back, forward, reload, or to the new-tab home page in the active tab.',
     schema: { action: { type: 'string', enum: ['back', 'forward', 'reload', 'home'] } }, required: ['action'],
-    zod: z.object({ action: z.enum(['back', 'forward', 'reload', 'home']) }),
+    zod: () => z.object({ action: z.enum(['back', 'forward', 'reload', 'home']) }),
   },
   scroll_page: {
     description: 'Scroll the active page.',
     schema: { direction: { type: 'string', enum: ['up', 'down', 'top', 'bottom'] } }, required: ['direction'],
-    zod: z.object({ direction: z.enum(['up', 'down', 'top', 'bottom']) }),
+    zod: () => z.object({ direction: z.enum(['up', 'down', 'top', 'bottom']) }),
   },
   read_page: {
     description: "Read the visible text of the active page (title, URL and text). Use before answering questions about the page.",
-    schema: {}, required: [], zod: z.object({}),
+    schema: {}, required: [], zod: () => z.object({}),
   },
   find_in_page: {
     description: 'Highlight text on the active page.',
     schema: { text: { type: 'string' } }, required: ['text'],
-    zod: z.object({ text: z.string().min(1).max(200) }),
+    zod: () => z.object({ text: z.string().min(1).max(200) }),
   },
   click_on_page: {
     description: 'Click a link or button on the active page by its visible text. The user is asked to confirm first.',
     schema: { text: { type: 'string', description: 'Visible text of the link or button' } }, required: ['text'],
-    zod: z.object({ text: z.string().min(1).max(200) }),
+    zod: () => z.object({ text: z.string().min(1).max(200) }),
   },
-  bookmark_page: { description: 'Bookmark the active page.', schema: {}, required: [], zod: z.object({}) },
+  bookmark_page: { description: 'Bookmark the active page.', schema: {}, required: [], zod: () => z.object({}) },
   zoom: {
     description: 'Zoom the active page in, out, or back to 100%.',
     schema: { action: { type: 'string', enum: ['in', 'out', 'reset'] } }, required: ['action'],
-    zod: z.object({ action: z.enum(['in', 'out', 'reset']) }),
+    zod: () => z.object({ action: z.enum(['in', 'out', 'reset']) }),
   },
   set_theme: {
     description: `Change Aura's theme. Themes: ${THEMES.join(', ')} (frost = snowy, glacier = frosted forest, sakura = cherry blossom, neon = cyberpunk, aurora = northern lights, abyss = ocean, ember = fireside, dune = desert, verdant = forest fireflies, cosmos = space, monsoon = rain, paper = minimal).`,
     schema: { theme: { type: 'string', enum: THEMES } }, required: ['theme'],
-    zod: z.object({ theme: z.enum(THEMES) }),
+    zod: () => z.object({ theme: z.enum(THEMES) }),
   },
   set_appearance: {
     description: "Change Aura's look: tab layout, density, zen mode (hide the toolbar) and ambient sound.",
@@ -109,7 +119,7 @@ const TOOL_SPECS = {
       sound: { type: 'boolean' },
     },
     required: [],
-    zod: z.object({
+    zod: () => z.object({
       layout: z.enum(['top', 'vertical']).optional(),
       density: z.enum(['comfortable', 'compact']).optional(),
       zen: z.boolean().optional(),
@@ -194,7 +204,7 @@ ipcMain.on('ai:tool-result', (e, { id, result } = {}) => {
 function validateTool(name, input) {
   const spec = TOOL_SPECS[name];
   if (!spec) return { ok: false, error: `Unknown tool ${name}` };
-  const parsed = spec.zod.safeParse(input ?? {});
+  const parsed = spec.zod().safeParse(input ?? {});
   return parsed.success ? { ok: true, input: parsed.data } : { ok: false, error: 'INVALID_JSON' };
 }
 const resultText = (r) => (typeof r === 'string' ? r : JSON.stringify(r ?? { ok: true }));
@@ -307,6 +317,7 @@ async function askOllama(wc, chat, text, context, send, settings) {
 /* --------------------------------------------------------------------------- IPC */
 function errorMessage(err) {
   if (err && err.name === 'AbortError') return 'Stopped.';
+  if (!Anthropic) return (err && err.message) || 'Something went wrong.';
   if (err instanceof Anthropic.AuthenticationError) return 'Claude rejected the API key. Check it in the assistant settings.';
   if (err instanceof Anthropic.PermissionDeniedError) return "This API key isn't allowed to use Claude here.";
   if (err instanceof Anthropic.RateLimitError) return 'Claude is rate-limiting this key. Try again in a minute.';
@@ -343,6 +354,7 @@ function registerAiIpc() {
   ipcMain.handle('ai:ask', async (e, { text, context } = {}) => {
     const wc = e.sender;
     if (!BrowserWindow.fromWebContents(wc)) return { ok: false, error: 'No window.' };
+    if (loadError) return { ok: false, error: MISSING_PARTS, code: 'NOT_INSTALLED' };
     if (typeof text !== 'string' || !text.trim() || text.length > 8000) return { ok: false, error: 'Empty question.' };
     const chat = chatFor(wc);
     if (chat.abort) chat.abort.abort();

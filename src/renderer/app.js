@@ -267,8 +267,10 @@
     renderTabs();
     updateChrome();
     saveSession();
-    if (tab.url === NEWTAB) requestAnimationFrame(() => $('#address').focus());
-    else if (tab.view) tab.view.focus();
+    // Leave focus in the assistant when it opened the tab, so the next typed command isn't lost.
+    const inAssistant = () => !!(document.activeElement && document.activeElement.closest('#ai-panel'));
+    if (tab.url === NEWTAB) requestAnimationFrame(() => { if (!inAssistant()) $('#address').focus(); });
+    else if (tab.view && !inAssistant()) tab.view.focus();
   }
 
   function closeTab(id) {
