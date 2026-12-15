@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'" />
+  <title>Aura</title>
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="backdrop" aria-hidden="true"></div>
+  <canvas id="fx" data-testid="fx-canvas" aria-hidden="true"></canvas>
+
+  <div id="app">
+    <!-- Tab strip doubles as the window title bar -->
+    <header id="tabbar" class="glass-band">
+      <div class="traffic-space"></div>
+      <div class="brand" data-testid="brand" title="Aura"><span class="brand-dot"></span></div>
+      <div id="tabs" role="tablist" aria-label="Open tabs" data-testid="tab-list"></div>
+      <button class="icon-btn new-tab-btn" id="btn-new-tab" data-testid="btn-new-tab" title="New tab (Ctrl+T)" aria-label="New tab"></button>
+      <div class="drag-fill"></div>
+      <div class="win-controls" id="win-controls">
+        <button class="win-btn" id="win-min" data-testid="win-min" aria-label="Minimise"></button>
+        <button class="win-btn" id="win-max" data-testid="win-max" aria-label="Maximise"></button>
+        <button class="win-btn close" id="win-close" data-testid="win-close" aria-label="Close"></button>
+      </div>
+    </header>
+
+    <nav id="toolbar" class="glass-band">
+      <button class="icon-btn" id="btn-back" data-testid="btn-back" title="Back (Alt+←)" aria-label="Back" disabled></button>
+      <button class="icon-btn" id="btn-forward" data-testid="btn-forward" title="Forward (Alt+→)" aria-label="Forward" disabled></button>
+      <button class="icon-btn" id="btn-reload" data-testid="btn-reload" title="Reload (Ctrl+R)" aria-label="Reload"></button>
+      <button class="icon-btn" id="btn-home" data-testid="btn-home" title="Home" aria-label="Home"></button>
+
+      <div id="omnibox" data-testid="omnibox">
+        <span id="omni-icon" class="omni-icon" data-testid="omni-security"></span>
+        <input id="address" data-testid="address-bar" type="text" spellcheck="false" autocomplete="off"
+               placeholder="Search or enter address" aria-label="Address and search bar" />
+        <span id="zoom-badge" class="zoom-badge" data-testid="zoom-badge" hidden></span>
+        <button class="icon-btn small" id="btn-bookmark" data-testid="btn-bookmark" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page"></button>
+        <ul id="suggestions" role="listbox" data-testid="suggestions" hidden></ul>
+      </div>
+
+      <button class="icon-btn theme-btn" id="btn-themes" data-testid="btn-themes" title="Themes (Ctrl+Shift+K)" aria-label="Themes">
+        <span class="theme-btn-glyph" id="theme-glyph"></span>
+      </button>
+      <button class="icon-btn" id="btn-settings" data-testid="btn-settings" title="Settings" aria-label="Settings"></button>
+    </nav>
+
+    <div id="bookmarks-bar" data-testid="bookmarks-bar" class="glass-band"></div>
+
+    <main id="stage" data-testid="stage">
+      <div id="views"></div>
+
+      <section id="newtab" data-testid="newtab" aria-label="New tab">
+        <div class="nt-inner">
+          <p class="nt-greeting" id="nt-greeting" data-testid="nt-greeting"></p>
+          <h1 class="nt-clock" id="nt-clock" data-testid="nt-clock">--:--</h1>
+          <p class="nt-mood" id="nt-mood" data-testid="nt-mood"></p>
+          <form class="nt-search" id="nt-search" data-testid="nt-search-form">
+            <span class="nt-search-icon" id="nt-search-icon"></span>
+            <input id="nt-query" data-testid="nt-search-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search the web or type a URL" aria-label="Search the web" />
+            <kbd class="nt-engine" id="nt-engine" data-testid="nt-engine"></kbd>
+          </form>
+          <div class="nt-links" id="nt-links" data-testid="nt-links"></div>
+        </div>
+        <div class="nt-themes" id="nt-themes" data-testid="nt-theme-strip" aria-label="Quick theme switch"></div>
+      </section>
+
+      <section id="error-page" data-testid="error-page" hidden>
+        <div class="err-card">
+          <div class="err-icon" id="err-icon"></div>
+          <h2>Can't reach this page</h2>
+          <p class="err-url" id="err-url" data-testid="error-url"></p>
+          <p class="err-detail" id="err-detail" data-testid="error-detail"></p>
+          <button class="pill-btn" id="err-retry" data-testid="error-retry">Try again</button>
+        </div>
+      </section>
+
+      <div id="findbar" data-testid="findbar" hidden>
+        <input id="find-input" data-testid="find-input" type="text" placeholder="Find in page" aria-label="Find in page" />
+        <span id="find-count" data-testid="find-count">0/0</span>
+        <button class="icon-btn small" id="find-prev" aria-label="Previous match"></button>
+        <button class="icon-btn small" id="find-next" aria-label="Next match"></button>
+        <button class="icon-btn small" id="find-close" aria-label="Close find"></button>
+      </div>
+
+      <div id="progress" data-testid="progress"></div>
+    </main>
+  </div>
+
+  <div id="scrim" data-testid="scrim" hidden></div>
+
+  <aside id="drawer" data-testid="drawer" aria-label="Themes and settings" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="seg" role="tablist">
+        <button class="seg-btn active" data-pane="themes" data-testid="drawer-tab-themes" role="tab">Themes</button>
+        <button class="seg-btn" data-pane="settings" data-testid="drawer-tab-settings" role="tab">Settings</button>
+      </div>
+      <button class="icon-btn" id="drawer-close" data-testid="drawer-close" aria-label="Close panel"></button>
+    </div>
+
+    <div class="drawer-pane" data-pane="themes" id="pane-themes">
+      <p class="pane-lead">Every theme re-skins the whole browser — glass, type, colour and its own living backdrop.</p>
+      <div class="theme-grid" id="theme-grid" data-testid="theme-grid"></div>
+    </div>
+
+    <div class="drawer-pane" data-pane="settings" id="pane-settings" hidden>
+      <div class="field">
+        <label for="set-name">Your name <span class="hint">for the new-tab greeting</span></label>
+        <input id="set-name" data-testid="set-name" type="text" maxlength="32" placeholder="e.g. Harshal" />
+      </div>
+      <div class="field">
+        <label for="set-auto">Automatic theme</label>
+        <select id="set-auto" data-testid="set-auto">
+          <option value="off">Off — keep my pick</option>
+          <option value="season">Follow the seasons</option>
+          <option value="daytime">Follow the time of day</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="set-engine">Search engine</label>
+        <select id="set-engine" data-testid="set-engine"></select>
+      </div>
+      <div class="field row">
+        <label for="set-effects">Ambient effects</label>
+        <input id="set-effects" data-testid="set-effects" type="checkbox" class="switch" />
+      </div>
+      <div class="field">
+        <label for="set-intensity">Effect intensity <span class="hint" id="intensity-val"></span></label>
+        <input id="set-intensity" data-testid="set-intensity" type="range" min="0.2" max="1.8" step="0.1" />
+      </div>
+      <div class="field row">
+        <label for="set-overpages">Effects over web pages <span class="hint">snow on everything</span></label>
+        <input id="set-overpages" data-testid="set-overpages" type="checkbox" class="switch" />
+      </div>
+      <div class="field row">
+        <label for="set-bookmarks">Show bookmarks bar</label>
+        <input id="set-bookmarks" data-testid="set-bookmarks" type="checkbox" class="switch" />
+      </div>
+      <div class="field">
+        <button class="pill-btn ghost" id="set-clear" data-testid="set-clear">Clear browsing data</button>
+      </div>
+      <details class="shortcuts">
+        <summary>Keyboard shortcuts</summary>
+        <dl>
+          <dt>Ctrl T / W</dt><dd>New / close tab</dd>
+          <dt>Ctrl Shift T</dt><dd>Reopen closed tab</dd>
+          <dt>Ctrl L</dt><dd>Focus address bar</dd>
+          <dt>Ctrl Tab</dt><dd>Next tab (Shift for previous)</dd>
+          <dt>Ctrl 1–9</dt><dd>Jump to tab</dd>
+          <dt>Ctrl F</dt><dd>Find in page</dd>
+          <dt>Ctrl D</dt><dd>Bookmark page</dd>
+          <dt>Ctrl + / − / 0</dt><dd>Zoom</dd>
+          <dt>Ctrl Shift K</dt><dd>Theme gallery</dd>
+          <dt>F11</dt><dd>Full screen</dd>
+        </dl>
+      </details>
+    </div>
+  </aside>
+
+  <div id="toast" data-testid="toast" role="status" aria-live="polite"></div>
+
+  <script src="icons.js"></script>
+  <script src="themes.js"></script>
+  <script src="effects.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
