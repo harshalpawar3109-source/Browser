@@ -12,18 +12,56 @@ const OUT = path.join(ROOT, 'docs', 'screenshots');
   fs.mkdirSync(OUT, { recursive: true });
   const args = [ROOT];
   if (process.getuid && process.getuid() === 0) args.push('--no-sandbox');
-  const app = await electron.launch({
-    args,
-    env: { ...process.env, AURA_USER_DATA: fs.mkdtempSync(path.join(os.tmpdir(), 'aura-shots-')) },
-  });
-  const page = await app.firstWindow();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-shots-'));
+  const start = () => electron.launch({ args, env: { ...process.env, AURA_USER_DATA: profile } });
+
+  // Pass 1: seed SAMPLE dashboard data (screenshots only — the real app starts empty).
+  let app = await start();
+  let page = await app.firstWindow();
   await page.waitForFunction(() => window.__aura && window.__aura.theme());
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await page.evaluate(() => {
-    document.querySelector('[data-testid="set-name"]').value = 'Harshal';
-    document.querySelector('[data-testid="set-name"]').dispatchEvent(new Event('input'));
-    document.activeElement.blur();
+    const now = Date.now();
+    const day = 86400000;
+    const visits = [];
+    const plan = [[0, 14], [1, 22], [2, 9], [3, 31], [4, 18], [5, 6], [6, 26]];
+    const hosts = ['github.com', 'github.com', 'postman.com', 'stackoverflow.com', 'claude.ai', 'linkedin.com', 'youtube.com'];
+    for (const [d, n] of plan) for (let i = 0; i < n; i++) {
+      visits.push({ ts: now - (6 - d) * day - i * 60000, host: hosts[(i * 7 + d) % hosts.length], secure: !(d === 3 && i < 3) });
+    }
+    localStorage.setItem('aura:visits', JSON.stringify(visits));
+    localStorage.setItem('aura:tasks', JSON.stringify([
+      { text: 'Regression-test fund transfer API', done: true },
+      { text: 'Review OTP lockout edge cases', done: false },
+      { text: 'Update Postman collection', done: false },
+    ]));
+    localStorage.setItem('aura:settings', JSON.stringify({ name: 'Harshal', city: 'Manali', theme: 'glacier' }));
   });
+  await app.close();
+
+  // Pass 2: the real capture, with Open-Meteo answered by a fixed sample forecast.
+  app = await start();
+  page = await app.firstWindow();
+  await page.waitForFunction(() => window.__aura && window.__aura.theme());
+  await page.route('https://geocoding-api.open-meteo.com/**', (route) => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ results: [{ name: 'Manali', country_code: 'IN', latitude: 32.24, longitude: 77.19 }] }),
+  }));
+  await page.route('https://api.open-meteo.com/**', (route) => {
+    const t0 = new Date(); t0.setMinutes(0, 0, 0);
+    const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    const times = Array.from({ length: 48 }, (_, i) => iso(new Date(t0.getTime() + i * 3600000)));
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        current: { time: times[0], temperature_2m: -2, weather_code: 73, is_day: 0, wind_speed_10m: 14 },
+        hourly: { time: times, temperature_2m: times.map((_, i) => -2 - Math.sin(i / 3) * 2.5 - i * 0.15) },
+        daily: { temperature_2m_max: [1], temperature_2m_min: [-8] },
+      }),
+    });
+  });
+  await page.evaluate(() => window.AuraDashboard.refreshWeather(true));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
+  await page.evaluate(() => document.activeElement.blur());
 
   const ids = await page.evaluate(() => window.AuraThemes.list.map((t) => t.id));
   for (const id of ids) {

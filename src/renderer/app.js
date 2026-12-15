@@ -7,6 +7,7 @@
   const Icons = window.AuraIcons;
   const Themes = window.AuraThemes;
   const Effects = window.AuraEffects;
+  const Dashboard = window.AuraDashboard;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
@@ -49,6 +50,8 @@
     overPages: false,
     engine: 'duckduckgo',
     bookmarksBar: true,
+    dashboard: true,
+    city: '',
     name: '',
   };
   const DEFAULT_LINKS = [
@@ -213,7 +216,7 @@
       renderTabs();
       if (isActive()) updateChrome();
     };
-    wv.addEventListener('did-navigate', (e) => { tab.favicon = null; onNavigate(e); });
+    wv.addEventListener('did-navigate', (e) => { tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
     wv.addEventListener('did-navigate-in-page', onNavigate);
     wv.addEventListener('page-title-updated', (e) => {
       tab.title = e.title || hostOf(tab.url);
@@ -700,6 +703,10 @@
   function effectiveThemeId() {
     if (settings.auto === 'season') return Themes.seasonalTheme();
     if (settings.auto === 'daytime') return Themes.daytimeTheme();
+    if (settings.auto === 'weather') {
+      const w = Dashboard.weather();
+      return w && typeof w.code === 'number' ? Themes.weatherTheme(w.code, w.isDay) : settings.theme;
+    }
     return settings.theme;
   }
 
@@ -711,6 +718,7 @@
       root.dataset.theme = theme.id;
       root.dataset.scheme = theme.scheme;
       root.style.colorScheme = theme.scheme;
+      applyWallpaper(theme.id);
       currentTheme = theme;
       Effects.set(theme.effect.type, { enabled: settings.effects, intensity: settings.intensity });
       $('#theme-glyph').textContent = theme.glyph;
@@ -790,6 +798,39 @@
   }
 
   /* ------------------------------------------------------------ drawer + settings */
+  /* Wallpapers are per theme: a photo you pick sits behind that theme's glass and effects. */
+  function applyWallpaper(themeId) {
+    const data = store.get(`wall:${themeId}`, null);
+    const backdrop = $('#backdrop');
+    backdrop.style.backgroundImage = data ? `linear-gradient(rgba(0,0,0,0.12), rgba(0,0,0,0.28)), url("${data}")` : '';
+    backdrop.style.backgroundSize = data ? 'cover' : '';
+    backdrop.style.backgroundPosition = data ? 'center' : '';
+    document.body.classList.toggle('has-wallpaper', !!data);
+  }
+
+  function loadWallpaper(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const scale = Math.min(1, 2560 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.84));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Not an image')); };
+      img.src = url;
+    });
+  }
+
+  function openSettings(focusId) {
+    openDrawer('settings');
+    if (focusId) setTimeout(() => { const f = document.getElementById(focusId); if (f) f.focus(); }, 300);
+  }
+
   function openDrawer(pane = 'themes') {
     $('#drawer').classList.add('open');
     $('#drawer').setAttribute('aria-hidden', 'false');
@@ -822,6 +863,8 @@
       $('#intensity-val').textContent = `${Math.round(settings.intensity * 100)}%`;
       $('#set-overpages').checked = settings.overPages;
       $('#set-bookmarks').checked = settings.bookmarksBar;
+      $('#set-dashboard').checked = settings.dashboard;
+      $('#set-city').value = settings.city;
       $('#nt-engine').textContent = (ENGINES[settings.engine] || ENGINES.duckduckgo).name;
     };
     sync();
@@ -831,7 +874,9 @@
       settings.auto = e.target.value;
       saveSettings();
       applyTheme(effectiveThemeId());
-      toast(settings.auto === 'off' ? 'Automatic theme off' : `Now following the ${settings.auto === 'season' ? 'seasons' : 'time of day'}`);
+      const label = { season: 'the seasons', daytime: 'the time of day', weather: 'the weather outside' }[settings.auto];
+      toast(settings.auto === 'off' ? 'Automatic theme off' : `Now following ${label}`);
+      if (settings.auto === 'weather' && !settings.city) openSettings('set-city');
     });
     engineSel.addEventListener('change', (e) => { settings.engine = e.target.value; saveSettings(); sync(); });
     $('#set-effects').addEventListener('change', (e) => {
@@ -849,6 +894,30 @@
     });
     $('#set-overpages').addEventListener('change', (e) => { settings.overPages = e.target.checked; saveSettings(); applyFxPlacement(); });
     $('#set-bookmarks').addEventListener('change', (e) => { settings.bookmarksBar = e.target.checked; saveSettings(); renderBookmarks(); });
+    $('#set-dashboard').addEventListener('change', (e) => { settings.dashboard = e.target.checked; saveSettings(); Dashboard.render(); });
+    $('#set-city').addEventListener('change', (e) => {
+      settings.city = e.target.value.trim();
+      saveSettings();
+      Dashboard.render();
+      Dashboard.refreshWeather(true);
+    });
+    $('#set-wallpaper').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        store.set(`wall:${currentTheme.id}`, await loadWallpaper(file));
+        applyWallpaper(currentTheme.id);
+        toast(`Wallpaper set for ${currentTheme.name}`);
+      } catch (err) {
+        toast(err.message || 'Could not use that image');
+      }
+    });
+    $('#set-wallpaper-clear').addEventListener('click', () => {
+      localStorage.removeItem(`aura:wall:${currentTheme.id}`);
+      applyWallpaper(currentTheme.id);
+      toast('Wallpaper removed');
+    });
     $('#set-clear').addEventListener('click', async () => {
       history = [];
       store.set('history', []);
@@ -1042,6 +1111,20 @@
     wireToolbar();
     renderBookmarks();
     renderQuickLinks();
+    Dashboard.init({
+      store,
+      settings,
+      navigate: (url) => navigate(url),
+      openSettings,
+      onWeather: () => {
+        if (settings.auto !== 'weather') return;
+        const id = effectiveThemeId();
+        if (!currentTheme || currentTheme.id !== id) {
+          applyTheme(id);
+          toast(`${Themes.byId[id].name} — matching the weather outside`);
+        }
+      },
+    });
     tickClock();
     setInterval(() => {
       tickClock();

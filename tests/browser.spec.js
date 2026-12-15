@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { launch, html } = require('./helpers');
 
-const THEME_IDS = ['frost', 'sakura', 'neon', 'aurora', 'abyss', 'ember', 'dune', 'verdant', 'cosmos', 'monsoon', 'paper'];
+const THEME_IDS = ['frost', 'glacier', 'sakura', 'neon', 'aurora', 'abyss', 'ember', 'dune', 'verdant', 'cosmos', 'monsoon', 'paper'];
 const tabs = (page) => page.evaluate(() => window.__aura.tabs());
 const cssVar = (page, name) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 
@@ -19,7 +19,7 @@ test.describe('Aura — boot', () => {
 });
 
 test.describe('Aura — themes', () => {
-  test('gallery lists all 11 themes and switching re-skins the chrome', async () => {
+  test('gallery lists all 12 themes and switching re-skins the chrome', async () => {
     const { app, page } = await launch();
     await page.getByTestId('btn-themes').click();
     await expect(page.getByTestId('drawer')).toHaveClass(/open/);
@@ -179,6 +179,87 @@ test.describe('Aura — tabs and navigation', () => {
     await expect(page.getByTestId('suggestion-1')).toHaveClass(/active/);
     await page.getByTestId('address-bar').press('Escape');
     await expect(page.getByTestId('suggestions')).toBeHidden();
+    await app.close();
+  });
+});
+
+test.describe('Aura — new-tab dashboard', () => {
+  test('shows five cards with honest empty states on a fresh profile', async () => {
+    const { app, page } = await launch();
+    for (const id of ['weather', 'tasks', 'week', 'secure', 'top']) await expect(page.getByTestId(`dash-${id}`)).toBeVisible();
+    await expect(page.getByTestId('dash-secure-value')).toHaveText('—');
+    await expect(page.getByTestId('dash-weather-setup')).toBeVisible();
+    await app.close();
+  });
+
+  test('focus tasks: add, complete, persist', async () => {
+    const first = await launch();
+    const input = first.page.getByTestId('dash-task-input');
+    await input.fill('Regression-test the transfer API');
+    await input.press('Enter');
+    await first.page.getByTestId('dash-task-input').fill('Review OTP edge cases');
+    await first.page.getByTestId('dash-task-input').press('Enter');
+    await first.page.getByTestId('task-check-0').click();
+    await expect(first.page.getByTestId('dash-tasks-pill')).toHaveText('1/2 done');
+    await first.app.close();
+
+    const second = await launch({ profileDir: first.userData });
+    await expect(second.page.getByTestId('dash-tasks-list')).toContainText('Review OTP edge cases');
+    await expect(second.page.getByTestId('dash-tasks-pill')).toHaveText('1/2 done');
+    await second.app.close();
+  });
+
+  test('stats: secure-browsing gauge, insecure warning and top-site ranking', async () => {
+    const first = await launch();
+    await first.page.evaluate(() => {
+      const now = Date.now();
+      const v = (host, secure, ago = 0) => ({ ts: now - ago, host, secure });
+      localStorage.setItem('aura:visits', JSON.stringify([
+        v('github.com', true), v('github.com', true), v('github.com', true, 86400000),
+        v('postman.com', true), v('example.com', false),
+        v('old.example', true, 40 * 86400000), // outside the 7-day window: must be ignored
+      ]));
+    });
+    await first.app.close();
+
+    const { app, page } = await launch({ profileDir: first.userData });
+    await expect(page.getByTestId('dash-secure-value')).toHaveText('80%');
+    await expect(page.getByTestId('dash-secure-pill')).toHaveText('1 not secure');
+    await expect(page.getByTestId('dash-week-pill')).toHaveText('5 total');
+    await expect(page.getByTestId('dash-top-list').locator('li').first()).toContainText('github.com');
+    await expect(page.getByTestId('dash-top-list').locator('li')).toHaveCount(3);
+    await expect(page.getByTestId('week-bar-6')).toBeVisible();
+    await app.close();
+  });
+
+  test('weather card + "follow the weather" turns the browser snowy when it snows', async () => {
+    const { app, page } = await launch();
+    await page.route('https://geocoding-api.open-meteo.com/**', (route) => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ results: [{ name: 'Oslo', country_code: 'NO', latitude: 59.91, longitude: 10.75 }] }),
+    }));
+    await page.route('https://api.open-meteo.com/**', (route) => {
+      const start = new Date(); start.setMinutes(0, 0, 0);
+      const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      const times = Array.from({ length: 48 }, (_, i) => iso(new Date(start.getTime() + i * 3600000)));
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          current: { time: times[0], temperature_2m: -3.4, weather_code: 73, is_day: 1, wind_speed_10m: 12 },
+          hourly: { time: times, temperature_2m: times.map((_, i) => -3 - Math.sin(i / 4) * 2) },
+          daily: { temperature_2m_max: [-1], temperature_2m_min: [-7] },
+        }),
+      });
+    });
+    await page.getByTestId('nt-theme-ember').click();
+    await page.getByTestId('btn-settings').click();
+    await page.getByTestId('set-city').fill('Oslo');
+    await page.getByTestId('set-city').press('Enter');
+    await page.getByTestId('set-city').blur();
+    await page.getByTestId('set-auto').selectOption('weather');
+    await expect(page.getByTestId('dash-weather-temp')).toHaveText('-3°');
+    await expect(page.getByTestId('dash-weather-label')).toHaveText('Snow');
+    await expect.poll(() => page.evaluate(() => window.__aura.theme())).toBe('frost');
     await app.close();
   });
 });

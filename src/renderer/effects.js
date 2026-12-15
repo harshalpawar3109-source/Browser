@@ -30,6 +30,8 @@
   }
 
   /* ---------------------------------------------------------------- systems */
+  const pinesCache = { key: '', canvas: null }; // the painted forest is reused across theme switches
+
   // Each system: create(env) -> { step(dt, env), draw(ctx, env) }
   // env: { w, h, t, density, pointer }
 
@@ -541,6 +543,136 @@
       };
     },
 
+    /** Aerial view of a snow-covered pine forest, painted once, then drifted like a slow drone shot. */
+    pines(env) {
+      const pad = 80;
+      const tw = env.w + pad * 2;
+      const th = env.h + pad * 2;
+      const key = `${tw}x${th}@${env.density.toFixed(1)}`;
+      const forest = pinesCache.key === key ? pinesCache.canvas : paintForest();
+      pinesCache.key = key;
+      pinesCache.canvas = forest;
+
+      function paintForest() {
+      const forest = document.createElement('canvas');
+      forest.width = tw;
+      forest.height = th;
+      const g = forest.getContext('2d');
+
+      // Ground: dark blue-grey with soft snow clearings.
+      const ground = g.createLinearGradient(0, 0, tw, th);
+      ground.addColorStop(0, '#16222f');
+      ground.addColorStop(1, '#0b121b');
+      g.fillStyle = ground;
+      g.fillRect(0, 0, tw, th);
+      const snowSoft = glowSprite('rgba(200,220,240,1)', 0.05);
+      for (let i = 0; i < 26; i++) {
+        const r = rand(120, 320);
+        g.globalAlpha = rand(0.05, 0.14);
+        g.drawImage(snowSoft, rand(-r, tw), rand(-r, th), r * 2, r * 1.4);
+      }
+      g.globalAlpha = 1;
+
+      // Trees seen from above: a dark shadow, then radial snow-laden branches.
+      const shadow = glowSprite('rgba(2,6,12,1)', 0.25);
+      const count = Math.round((tw * th) / 1100 * Math.min(1.4, env.density));
+      const trees = Array.from({ length: count }, () => ({ x: rand(0, tw), y: rand(0, th), r: rand(16, 42) }))
+        .sort((a, b) => a.r - b.r);
+      // Paint trees on their own layer (batched: one path per tree for branches, one for needles),
+      // then composite it with a single blur pass for aerial-photo softness.
+      const layer = document.createElement('canvas');
+      layer.width = tw;
+      layer.height = th;
+      const L = layer.getContext('2d');
+      L.lineCap = 'round';
+      L.lineJoin = 'round';
+      for (const t of trees) {
+        L.globalAlpha = 0.85;
+        L.drawImage(shadow, t.x - t.r * 0.6, t.y - t.r * 0.5, t.r * 2.6, t.r * 2.6);
+        L.globalAlpha = 1;
+        const spokes = 9 + ((Math.random() * 6) | 0);
+        const rot = rand(0, TAU);
+        const branches = new Path2D();
+        const needles = new Path2D();
+        for (let k = 0; k < spokes; k++) {
+          const a = rot + (k / spokes) * TAU + rand(-0.15, 0.15);
+          const len = t.r * rand(0.65, 1);
+          branches.moveTo(t.x, t.y);
+          branches.lineTo(t.x + Math.cos(a) * len, t.y + Math.sin(a) * len);
+          for (let n = 0.3; n < 1; n += 0.16) {
+            const bx = t.x + Math.cos(a) * len * n;
+            const by = t.y + Math.sin(a) * len * n;
+            const nl = t.r * 0.26 * (1.1 - n);
+            needles.moveTo(bx + Math.cos(a + 0.9) * nl, by + Math.sin(a + 0.9) * nl);
+            needles.lineTo(bx, by);
+            needles.lineTo(bx + Math.cos(a - 0.9) * nl, by + Math.sin(a - 0.9) * nl);
+          }
+        }
+        L.strokeStyle = `rgba(${rand(70, 100) | 0},${rand(95, 120) | 0},${rand(125, 150) | 0},0.7)`;
+        L.lineWidth = 3;
+        L.stroke(branches);
+        L.strokeStyle = `rgba(215,230,245,${rand(0.22, 0.5).toFixed(2)})`;
+        L.lineWidth = 1.6;
+        L.stroke(needles);
+      }
+      g.filter = 'blur(0.7px)';
+      g.drawImage(layer, 0, 0);
+      g.filter = 'none';
+      g.globalAlpha = 1;
+      g.fillStyle = 'rgba(10,16,26,0.32)'; // overall dusk tint so glass + text always read
+      g.fillRect(0, 0, tw, th);
+
+      // Cold blue light from the top-right and a vignette so glass panels read clearly.
+      const light = g.createRadialGradient(tw * 0.75, th * 0.15, 0, tw * 0.75, th * 0.15, tw * 0.7);
+      light.addColorStop(0, 'rgba(90,150,220,0.28)');
+      light.addColorStop(1, 'rgba(90,150,220,0)');
+      g.fillStyle = light;
+      g.fillRect(0, 0, tw, th);
+      const vig = g.createRadialGradient(tw / 2, th / 2, Math.min(tw, th) * 0.3, tw / 2, th / 2, Math.max(tw, th) * 0.75);
+      vig.addColorStop(0, 'rgba(6,10,16,0)');
+      vig.addColorStop(1, 'rgba(6,10,16,0.55)');
+      g.fillStyle = vig;
+      g.fillRect(0, 0, tw, th);
+      return forest;
+      }
+
+      const fog = glowSprite('rgba(215,230,245,1)', 0.05);
+      const banks = Array.from({ length: 5 }, () => ({ x: rand(0, env.w), y: rand(0, env.h), r: rand(260, 480), v: rand(0.08, 0.2), a: rand(0.06, 0.13) }));
+      const flakes = Array.from({ length: Math.round((env.w * env.h) / 14000 * env.density) }, () => ({
+        x: rand(0, env.w), y: rand(0, env.h), r: rand(0.6, 2.2), vy: rand(0.3, 0.9), ph: rand(0, TAU),
+      }));
+      const soft = glowSprite('rgba(255,255,255,1)', 0.35);
+      return {
+        step(dt, e) {
+          for (const b of banks) {
+            b.x += b.v * dt;
+            if (b.x - b.r > e.w) b.x = -b.r;
+          }
+          for (const f of flakes) {
+            f.y += f.vy * dt;
+            f.x += (Math.sin(e.t * 0.001 + f.ph) * 0.3 + e.pointer.wind) * dt;
+            if (f.y > e.h + 4) { f.y = -4; f.x = rand(0, e.w); }
+          }
+        },
+        draw(ctx, e) {
+          // Slow "drone" drift + gentle zoom breathing, never revealing the edge.
+          const ox = -pad + Math.sin(e.t * 0.00005) * pad * 0.8 - e.pointer.wind * 6;
+          const oy = -pad + Math.cos(e.t * 0.00004) * pad * 0.6;
+          ctx.drawImage(forest, ox, oy);
+          for (const b of banks) {
+            ctx.globalAlpha = b.a;
+            ctx.drawImage(fog, b.x - b.r, b.y - b.r * 0.4, b.r * 2, b.r * 0.8);
+          }
+          for (const f of flakes) {
+            ctx.globalAlpha = 0.8;
+            const sz = f.r * 3;
+            ctx.drawImage(soft, f.x - sz / 2, f.y - sz / 2, sz, sz);
+          }
+          ctx.globalAlpha = 1;
+        },
+      };
+    },
+
     rain(env, opts) {
       const drops = [];
       const n = Math.round((env.w * env.h) / 5000 * env.density);
@@ -621,7 +753,13 @@
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
       this.resize();
-      window.addEventListener('resize', () => { this.resize(); this.rebuild(); });
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        this.resize();
+        this.renderFrame(0);
+        clearTimeout(resizeTimer); // rebuild particle fields once the user stops dragging
+        resizeTimer = setTimeout(() => this.rebuild(), 180);
+      });
       document.addEventListener('visibilitychange', () => this.sync());
       this.reducedQuery.addEventListener('change', () => { this.rebuild(); this.sync(); });
       let lastX = null;

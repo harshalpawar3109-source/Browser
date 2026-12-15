@@ -35,6 +35,32 @@
       effect: { type: 'snow' },
     },
     {
+      id: 'glacier',
+      name: 'Glacier',
+      glyph: '❅',
+      mood: 'Above the snowline.',
+      scheme: 'dark',
+      bg: 'radial-gradient(80% 60% at 70% 20%, #2b3f57 0%, rgba(43,63,87,0) 70%),' +
+          'linear-gradient(180deg, #121c28 0%, #18242f 55%, #0d141d 100%)',
+      glass: 'rgba(20, 28, 40, 0.56)',
+      glassHi: 'rgba(30, 41, 56, 0.74)',
+      field: 'rgba(12, 18, 27, 0.62)',
+      border: 'rgba(205, 228, 255, 0.14)',
+      text: '#eaf2fb',
+      dim: '#a3b4c8',
+      accent: '#6db4ff',
+      onAccent: '#04203d',
+      accent2: '#bfe0ff',
+      glow: 'rgba(109, 180, 255, 0.35)',
+      shadow: 'rgba(0, 0, 0, 0.55)',
+      fontUi: "'Inter', system-ui, sans-serif",
+      fontDisplay: "'Outfit', system-ui, sans-serif",
+      displayWeight: 200,
+      displayStyle: 'normal',
+      radius: 18,
+      effect: { type: 'pines' },
+    },
+    {
       id: 'sakura',
       name: 'Sakura',
       glyph: '✿',
@@ -324,6 +350,15 @@
     return 'cosmos';                        // night
   }
 
+  /** Theme that matches the weather outside (WMO weather code from Open-Meteo). */
+  function weatherTheme(code, isDay) {
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return 'frost';
+    if ([95, 96, 99].includes(code)) return 'neon';
+    if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'monsoon';
+    if ([3, 45, 48].includes(code)) return 'glacier';
+    return isDay ? 'dune' : 'cosmos';
+  }
+
   /** CSS custom properties for a theme (also used for gallery previews). */
   function cssVars(t) {
     return {
@@ -349,5 +384,5 @@
     };
   }
 
-  window.AuraThemes = { list: THEMES, byId, seasonalTheme, daytimeTheme, cssVars };
+  window.AuraThemes = { list: THEMES, byId, seasonalTheme, daytimeTheme, weatherTheme, cssVars };
 })();

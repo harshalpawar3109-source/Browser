@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'" />
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; base-uri 'none'" />
   <title>Aura</title>
   <link rel="stylesheet" href="fonts.css" />
   <link rel="stylesheet" href="styles.css" />
@@ -65,6 +65,7 @@
           </form>
           <div class="nt-links" id="nt-links" data-testid="nt-links"></div>
         </div>
+        <div class="nt-dash" id="nt-dash" data-testid="nt-dash" aria-label="Dashboard"></div>
         <div class="nt-themes" id="nt-themes" data-testid="nt-theme-strip" aria-label="Quick theme switch"></div>
       </section>
 
@@ -117,7 +118,24 @@
           <option value="off">Off — keep my pick</option>
           <option value="season">Follow the seasons</option>
           <option value="daytime">Follow the time of day</option>
+          <option value="weather">Follow the weather outside</option>
         </select>
+      </div>
+      <div class="field">
+        <label for="set-city">Weather city <span class="hint">free via Open-Meteo, no account</span></label>
+        <input id="set-city" data-testid="set-city" type="text" maxlength="60" placeholder="e.g. Pune" />
+      </div>
+      <div class="field row">
+        <label for="set-dashboard">New-tab dashboard <span class="hint">weather, focus, stats</span></label>
+        <input id="set-dashboard" data-testid="set-dashboard" type="checkbox" class="switch" />
+      </div>
+      <div class="field">
+        <label>Wallpaper for this theme <span class="hint">your own photo behind the glass</span></label>
+        <div class="wall-row">
+          <label class="pill-btn ghost file-btn" for="set-wallpaper">Choose image…</label>
+          <input id="set-wallpaper" data-testid="set-wallpaper" type="file" accept="image/*" hidden />
+          <button class="pill-btn ghost" id="set-wallpaper-clear" data-testid="set-wallpaper-clear">Remove</button>
+        </div>
       </div>
       <div class="field">
         <label for="set-engine">Search engine</label>
@@ -165,6 +183,7 @@
   <script src="icons.js"></script>
   <script src="themes.js"></script>
   <script src="effects.js"></script>
+  <script src="dashboard.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
