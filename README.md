@@ -75,10 +75,11 @@ Yahoo, Proton, Zoho or any other address. Open the avatar at the end of the tool
 You always sign in on the provider's own page. Aura never sees your password. The address is kept on this
 computer only, as a label for the profile. Removing a profile also deletes its cookies and saved data.
 
-> **About Google sign-in.** Google blocks sign-in from some embedded browsers. Aura identifies itself as plain
-> Chrome, which usually avoids that block. If Google still answers *"This browser or app may not be secure"*,
-> sign in to that account in your normal browser for now. Microsoft, Apple, Yahoo, Proton and Zoho don't apply
-> this block.
+> **About Google sign-in.** Google refuses sign-in ("This browser or app may not be secure") when a browser built
+> on Electron pretends to be plain Chrome. So Aura looks like Chrome to ordinary sites, but on Google's sign-in pages
+> (`accounts.google.com`, `accounts.youtube.com`) it sends its real identity, which Google accepts. Google can change
+> its checks at any time. If it ever blocks you again, sign in to that account in your normal browser and
+> [open an issue](https://github.com/harshalpawar3109-source/Browser/issues).
 
 ![Accounts](docs/screenshots/accounts.png)
 
@@ -180,12 +181,13 @@ release. Open the Releases page, check it, and press **Publish release**.
 
 ## Tests
 
-The suite drives the real Electron app with Playwright: 24 end-to-end checks.
+The suite drives the real Electron app with Playwright: 25 end-to-end checks.
 
 - **Core:** boot, all 12 themes and their effects, theme persistence, and the automatic modes.
 - **Browsing:** address-bar parsing (positive, negative and boundary inputs), tabs and shortcuts, bookmarks, the
   error page, omnibox suggestions and every dashboard card.
-- **Accounts:** the clean user agent, rejection of invalid email addresses, a separate account getting its own
+- **Accounts:** the clean user agent, the real identity on Google's sign-in pages only (tested with a local HTTPS
+  stand-in for Google), rejection of invalid email addresses, a separate account getting its own
   window, storage and cookie partition, and the main process refusing an unknown partition.
 - **Style:** Style Studio settings surviving a restart, the Ctrl+K palette, Zen mode and the ambient-sound mapping.
 

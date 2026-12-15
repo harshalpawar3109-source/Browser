@@ -12,12 +12,28 @@ const isMac = process.platform === 'darwin';
 const PARTITION_RE = /^persist:aura(-[a-z0-9]{4,40})?$/;
 const PROFILE_RE = /^[a-z0-9]{4,40}$|^default$/;
 
-// Aura is a Chromium browser, so it identifies as Chrome (like Brave or Vivaldi do) instead of
-// advertising "Electron/x" and the app name — sites such as Google refuse sign-in to embedded shells.
-app.userAgentFallback = app.userAgentFallback
+// Aura is a Chromium browser, so on ordinary sites it identifies as Chrome (like Brave or Vivaldi do)
+// instead of advertising "Electron/x" and the app name.
+const ELECTRON_UA = app.userAgentFallback;
+const CLEAN_UA = ELECTRON_UA
   .replace(/\s*Electron\/\S+/g, '')
   .replace(/\s*aura-browser\/\S+/gi, '')
   .replace(/\s*Aura\/\S+/g, '');
+app.userAgentFallback = CLEAN_UA;
+
+// Google's sign-in pages are the exception. A UA that claims "Chrome" while the browser's client hints
+// say only "Chromium" is what Google flags as "This browser or app may not be secure"; the honest
+// Electron UA is accepted. So sign-in hosts (exact https hosts only) get Aura's real identity.
+const SIGN_IN_HOSTS = new Set(['accounts.google.com', 'accounts.youtube.com']);
+function isSignInUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && SIGN_IN_HOSTS.has(u.hostname);
+  } catch {
+    return false;
+  }
+}
+const userAgentFor = (url) => (isSignInUrl(url) ? ELECTRON_UA : CLEAN_UA);
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'data:', 'about:', 'file:']);
 
 // Shortcuts we want to work even while focus is inside a web page.
@@ -129,6 +145,16 @@ app.on('web-contents-created', (_event, contents) => {
 
   if (contents.getType() !== 'webview') return;
 
+  // Keep navigator.userAgent in step with the header: real UA on sign-in pages, clean UA elsewhere.
+  // (A UA change during a navigation makes Chromium re-issue that request, so the header matches too.)
+  const matchUa = (details) => {
+    if (!details.isMainFrame) return;
+    const ua = userAgentFor(details.url);
+    if (contents.getUserAgent() !== ua) contents.setUserAgent(ua);
+  };
+  contents.on('did-start-navigation', matchUa);
+  contents.on('did-redirect-navigation', matchUa);
+
   // Pop-ups / target=_blank open as a new Aura tab instead of a bare window.
   contents.setWindowOpenHandler(({ url }) => {
     const host = BrowserWindow.fromWebContents(contents.hostWebContents);
@@ -178,7 +204,18 @@ ipcMain.handle('browser:clear-data', async (_e, partition) => {
 
 // Every profile gets its own session (cookies, logins, cache). Give each the same rules.
 function hardenSession(ses) {
-  ses.setUserAgent(app.userAgentFallback);
+  ses.setUserAgent(CLEAN_UA);
+  // Request headers: every request to a sign-in host carries the real UA (redirects and sub-requests too).
+  // A page load anywhere else gets the clean UA, even right after leaving a sign-in page.
+  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    if (isSignInUrl(details.url)) {
+      callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': ELECTRON_UA } });
+    } else if (details.resourceType === 'mainFrame' || details.resourceType === 'subFrame') {
+      callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': CLEAN_UA } });
+    } else {
+      callback({});
+    }
+  });
   // Deny permission prompts we don't surface in the UI yet (camera, mic, geolocation...).
   ses.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(['fullscreen', 'clipboard-sanitized-write', 'notifications'].includes(permission));

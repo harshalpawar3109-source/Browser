@@ -1,4 +1,9 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const https = require('https');
+const { execFileSync } = require('child_process');
 const { launch, html } = require('./helpers');
 
 const THEME_IDS = ['frost', 'glacier', 'sakura', 'neon', 'aurora', 'abyss', 'ember', 'dune', 'verdant', 'cosmos', 'monsoon', 'paper'];
@@ -265,7 +270,7 @@ test.describe('Aura — new-tab dashboard', () => {
 });
 
 test.describe('Aura — accounts & profiles', () => {
-  test('pages see a clean Chrome user agent (no Electron token) so sign-in pages treat Aura as a browser', async () => {
+  test('ordinary pages see a clean Chrome user agent (no Electron token)', async () => {
     const { app, page } = await launch();
     const address = page.getByTestId('address-bar');
     await address.fill(html('<script>document.title = navigator.userAgent</script>', 'ua'));
@@ -274,6 +279,54 @@ test.describe('Aura — accounts & profiles', () => {
     const ua = (await tabs(page))[0].title;
     expect(ua).not.toMatch(/Electron|aura/i);
     await app.close();
+  });
+
+  test('Google sign-in pages get the real Electron identity; every other site gets the clean one', async () => {
+    // A local HTTPS server stands in for Google: Chromium is told that accounts.google.com (and a look-alike)
+    // live on 127.0.0.1, so the request goes through Aura's real network path, headers and all.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-tls-'));
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
+      '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' });
+    const server = https.createServer({ key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) }, (req, res) => {
+      res.setHeader('content-type', 'text/html');
+      res.end(`<!doctype html><script>document.title = ${JSON.stringify(`${req.headers.host}${req.url} H=${req.headers['user-agent']}`)} + '|N=' + navigator.userAgent</script>`);
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const port = server.address().port;
+    const { app, page } = await launch({
+      args: [`--host-resolver-rules=MAP accounts.google.com 127.0.0.1:${port}, MAP accounts.google.com.evil.test 127.0.0.1:${port}, MAP example.com 127.0.0.1:${port}`,
+        '--ignore-certificate-errors', '--no-proxy-server'],
+    });
+    const titleOf = async (url) => {
+      const address = page.getByTestId('address-bar');
+      await address.fill(url);
+      await address.press('Enter');
+      const { host, pathname } = new URL(url);
+      const marker = `${host}${pathname} H=`;
+      // Wait for this page's own title, not the previous page's.
+      await expect.poll(async () => (await tabs(page)).find((t) => t.active).title, { timeout: 15_000 }).toContain(marker);
+      const [h, n] = (await tabs(page)).find((t) => t.active).title.split(marker)[1].split('|N=');
+      return { header: h, nav: n };
+    };
+    try {
+      const google = await titleOf('https://accounts.google.com/signin');
+      expect(google.header).toMatch(/Electron\//);
+      expect(google.nav).toMatch(/Electron\//);
+      // Negative: a normal site and a look-alike host both get the clean Chrome UA.
+      for (const url of ['https://example.com/', 'https://accounts.google.com.evil.test/', 'https://example.com/after-google']) {
+        const other = await titleOf(url);
+        expect(other.header).not.toMatch(/Electron/);
+        expect(other.nav).not.toMatch(/Electron/);
+        expect(other.nav).toContain('Chrome/');
+      }
+      // And back again: a second visit to Google in the same tab still gets the real identity.
+      const again = await titleOf('https://accounts.google.com/v3/signin/identifier');
+      expect(again.header).toMatch(/Electron\//);
+      expect(again.nav).toMatch(/Electron\//);
+    } finally {
+      await app.close();
+      server.close();
+    }
   });
 
   test('adding an email: invalid input is rejected, provider mismatch is hinted', async () => {
