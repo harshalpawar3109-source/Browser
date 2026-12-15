@@ -146,14 +146,26 @@ app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() !== 'webview') return;
 
   // Keep navigator.userAgent in step with the header: real UA on sign-in pages, clean UA elsewhere.
-  // (A UA change during a navigation makes Chromium re-issue that request, so the header matches too.)
+  // At the start of a navigation a UA change is safe (Chromium re-issues the request with it).
   const matchUa = (details) => {
     if (!details.isMainFrame) return;
     const ua = userAgentFor(details.url);
     if (contents.getUserAgent() !== ua) contents.setUserAgent(ua);
   };
   contents.on('did-start-navigation', matchUa);
-  contents.on('did-redirect-navigation', matchUa);
+  // Changing the UA in the middle of a redirect crashes Electron, and sign-in flows redirect a lot
+  // (accounts.google.com → mail.google.com, a site's "Continue with Google" → accounts.google.com).
+  // So when a redirect crosses that line, stop it and start a fresh navigation to the same address;
+  // the fresh one picks the right identity in did-start-navigation.
+  contents.on('will-redirect', (details) => {
+    if (!details.isMainFrame || details.isSameDocument) return;
+    if (contents.getUserAgent() === userAgentFor(details.url)) return;
+    details.preventDefault();
+    const target = details.url;
+    setImmediate(() => {
+      if (!contents.isDestroyed()) contents.loadURL(target);
+    });
+  });
 
   // Pop-ups / target=_blank open as a new Aura tab instead of a bare window.
   contents.setWindowOpenHandler(({ url }) => {

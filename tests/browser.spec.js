@@ -288,20 +288,26 @@ test.describe('Aura — accounts & profiles', () => {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
       '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' });
     const server = https.createServer({ key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) }, (req, res) => {
+      // Sign-in flows hop between hosts: redirects both ways, and a form POST into Google.
+      if (req.url === '/to-mail') { res.writeHead(302, { location: 'https://mail.google.com/mail/u/0/' }); return res.end(); }
+      if (req.url === '/to-accounts') { res.writeHead(302, { location: 'https://accounts.google.com/ServiceLogin' }); return res.end(); }
       res.setHeader('content-type', 'text/html');
+      if (req.url === '/post-to-google') {
+        return res.end('<form id=f method=POST action="https://accounts.google.com/to-mail"><input name=a value=1></form><script>f.submit()</script>');
+      }
       res.end(`<!doctype html><script>document.title = ${JSON.stringify(`${req.headers.host}${req.url} H=${req.headers['user-agent']}`)} + '|N=' + navigator.userAgent</script>`);
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     const port = server.address().port;
     const { app, page } = await launch({
-      args: [`--host-resolver-rules=MAP accounts.google.com 127.0.0.1:${port}, MAP accounts.google.com.evil.test 127.0.0.1:${port}, MAP example.com 127.0.0.1:${port}`,
+      args: [`--host-resolver-rules=MAP accounts.google.com 127.0.0.1:${port}, MAP mail.google.com 127.0.0.1:${port}, MAP accounts.google.com.evil.test 127.0.0.1:${port}, MAP example.com 127.0.0.1:${port}`,
         '--ignore-certificate-errors', '--no-proxy-server'],
     });
-    const titleOf = async (url) => {
+    const titleOf = async (url, landsOn = url) => {
       const address = page.getByTestId('address-bar');
       await address.fill(url);
       await address.press('Enter');
-      const { host, pathname } = new URL(url);
+      const { host, pathname } = new URL(landsOn);
       const marker = `${host}${pathname} H=`;
       // Wait for this page's own title, not the previous page's.
       await expect.poll(async () => (await tabs(page)).find((t) => t.active).title, { timeout: 15_000 }).toContain(marker);
@@ -323,6 +329,19 @@ test.describe('Aura — accounts & profiles', () => {
       const again = await titleOf('https://accounts.google.com/v3/signin/identifier');
       expect(again.header).toMatch(/Electron\//);
       expect(again.nav).toMatch(/Electron\//);
+
+      // Regression: switching identity inside a redirect used to crash the whole app (SIGTRAP).
+      let exited = false;
+      app.process().once('exit', () => { exited = true; });
+      const toMail = await titleOf('https://accounts.google.com/to-mail', 'https://mail.google.com/mail/u/0/');
+      expect(toMail.header).not.toMatch(/Electron/);
+      expect(toMail.nav).not.toMatch(/Electron/);
+      const toGoogle = await titleOf('https://example.com/to-accounts', 'https://accounts.google.com/ServiceLogin');
+      expect(toGoogle.header).toMatch(/Electron\//);
+      expect(toGoogle.nav).toMatch(/Electron\//);
+      const posted = await titleOf('https://example.com/post-to-google', 'https://mail.google.com/mail/u/0/');
+      expect(posted.nav).not.toMatch(/Electron/);
+      expect(exited).toBe(false);
     } finally {
       await app.close();
       server.close();
