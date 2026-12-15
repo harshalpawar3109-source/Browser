@@ -263,3 +263,160 @@ test.describe('Aura — new-tab dashboard', () => {
     await app.close();
   });
 });
+
+test.describe('Aura — accounts & profiles', () => {
+  test('pages see a clean Chrome user agent (no Electron token) so sign-in pages treat Aura as a browser', async () => {
+    const { app, page } = await launch();
+    const address = page.getByTestId('address-bar');
+    await address.fill(html('<script>document.title = navigator.userAgent</script>', 'ua'));
+    await address.press('Enter');
+    await expect.poll(async () => (await tabs(page))[0].title, { timeout: 15_000 }).toContain('Chrome/');
+    const ua = (await tabs(page))[0].title;
+    expect(ua).not.toMatch(/Electron|aura/i);
+    await app.close();
+  });
+
+  test('adding an email: invalid input is rejected, provider mismatch is hinted', async () => {
+    const { app, page } = await launch();
+    await page.getByTestId('btn-profile').click();
+    await expect(page.getByTestId('pane-accounts')).toBeVisible();
+    await page.getByTestId('provider-microsoft').click();
+    const email = page.getByTestId('account-email');
+    for (const bad of ['', 'not-an-email', 'a@b', 'two@@at.com', 'space in@mail.com']) {
+      await email.fill(bad);
+      await page.getByTestId('account-submit').click();
+      await expect(page.getByTestId('account-msg')).toContainText('valid email');
+    }
+    await email.fill('someone@gmail.com');
+    await expect(page.getByTestId('account-msg')).toContainText('Google address');
+    expect(await page.evaluate(() => window.AuraProfiles.list().length)).toBe(1);
+    await app.close();
+  });
+
+  test('a separate Microsoft account gets its own profile, window, storage and cookie jar', async () => {
+    const { app, page } = await launch();
+    await page.getByTestId('btn-profile').click();
+    await page.getByTestId('provider-microsoft').click();
+    await page.getByTestId('account-email').fill('harshal.work@outlook.com');
+    await page.getByTestId('account-name').fill('Work');
+    await expect(page.getByTestId('account-separate')).toBeChecked();
+    const [win] = await Promise.all([app.waitForEvent('window'), page.getByTestId('account-submit').click()]);
+    await win.waitForFunction(() => window.__aura && window.__aura.theme());
+
+    const me = await win.evaluate(() => window.__aura.profile());
+    expect(me.name).toBe('Work');
+    expect(me.provider).toBe('microsoft');
+    expect(me.partition).toMatch(/^persist:aura-[a-z0-9]{4,40}$/);
+    await expect(win.locator('webview')).toHaveAttribute('partition', me.partition);
+    // The new window opens straight at the provider's own sign-in page.
+    await expect.poll(async () => (await win.evaluate(() => window.__aura.tabs()))[0].url).toMatch(/^https:\/\/outlook\.live\.com\//);
+    // Its settings are its own: the name came from the form, not from the first profile.
+    expect((await win.evaluate(() => window.__aura.settings())).name).toBe('Work');
+    expect((await page.evaluate(() => window.__aura.profile())).partition).toBe('persist:aura');
+
+    // The first window now lists the new profile, and it can be removed again (two-step confirm).
+    const row = page.locator('[data-testid^="profile-row-"]');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Work');
+    await win.close();
+    const remove = row.getByRole('button', { name: /Remove Work/ });
+    await remove.click();
+    await expect(row).toHaveCount(1);
+    await remove.click();
+    await expect(row).toHaveCount(0);
+    expect(await page.evaluate(() => window.AuraProfiles.list().map((p) => p.id))).toEqual(['default']);
+    await app.close();
+  });
+
+  test('the main process refuses webviews with a partition outside the Aura pattern', async () => {
+    const { app, page } = await launch();
+    await page.evaluate(() => {
+      const wv = document.createElement('webview');
+      wv.setAttribute('partition', 'persist:evil');
+      wv.setAttribute('src', 'about:blank');
+      wv.id = 'rogue';
+      document.body.append(wv);
+    });
+    await page.waitForTimeout(800);
+    const urls = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((w) => w.getType()));
+    expect(urls.filter((t) => t === 'webview')).toHaveLength(0);
+    await app.close();
+  });
+});
+
+test.describe('Aura — style studio, palette & zen', () => {
+  test('layout, corners and accent apply live and survive a restart', async () => {
+    const { app, page, userData } = await launch();
+    await page.getByTestId('btn-settings').click();
+    await page.getByTestId('drawer-tab-style').click();
+    await page.getByTestId('style-layout-vertical').click();
+    await expect(page.locator('body')).toHaveClass(/layout-vertical/);
+    await page.getByTestId('style-corners-square').click();
+    expect(await cssVar(page, '--radius')).toBe('3px');
+    await page.getByTestId('style-accent-ff5fa2').click();
+    expect(await cssVar(page, '--accent')).toBe('#ff5fa2');
+    await page.getByTestId('style-density-compact').click();
+    await expect(page.locator('body')).toHaveClass(/density-compact/);
+    // Switching theme keeps the personal accent and corners.
+    await page.getByTestId('drawer-tab-themes').click();
+    await page.getByTestId('theme-card-ember').click();
+    await expect.poll(() => cssVar(page, '--accent')).toBe('#ff5fa2');
+    await app.close();
+
+    const again = await launch({ profileDir: userData });
+    await expect(again.page.locator('body')).toHaveClass(/layout-vertical/);
+    expect(await cssVar(again.page, '--radius')).toBe('3px');
+    // Back to the theme's own accent.
+    await again.page.getByTestId('btn-settings').click();
+    await again.page.getByTestId('drawer-tab-style').click();
+    await again.page.getByTestId('style-accent-theme').click();
+    expect(await cssVar(again.page, '--accent')).not.toBe('#ff5fa2');
+    await again.app.close();
+  });
+
+  test('Ctrl+K palette finds a theme by name and Enter applies it', async () => {
+    const { app, page } = await launch();
+    await page.keyboard.press('Control+K');
+    await expect(page.getByTestId('palette')).toBeVisible();
+    await page.getByTestId('palette-input').fill('neon');
+    await expect(page.getByTestId('palette-item-0')).toContainText('Neon');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('palette')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.__aura.theme())).toBe('neon');
+    // Escape closes it without running anything.
+    await page.keyboard.press('Control+K');
+    await page.getByTestId('palette-input').fill('zzzz-no-match');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('palette')).toBeHidden();
+    await app.close();
+  });
+
+  test('zen mode hides the chrome and the top edge brings it back', async () => {
+    const { app, page } = await launch();
+    await page.keyboard.press('Control+Shift+Z');
+    await expect(page.locator('body')).toHaveClass(/\bzen\b/);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('#toolbar')).opacity)).toBe('0');
+    await page.mouse.move(600, 300);
+    await page.mouse.move(600, 2);
+    await expect(page.locator('body')).toHaveClass(/zen-peek/);
+    await page.keyboard.press('Control+Shift+Z');
+    await expect(page.locator('body')).not.toHaveClass(/\bzen\b/);
+    await app.close();
+  });
+
+  test('ambient sound follows the theme: snow → wind, embers → fire, off → off', async () => {
+    const { app, page } = await launch();
+    const sound = () => page.evaluate(() => document.documentElement.dataset.sound);
+    await page.getByTestId('btn-settings').click();
+    await page.getByTestId('drawer-tab-style').click();
+    await page.getByTestId('style-sound').check();
+    await expect.poll(sound).toBe('wind');
+    await page.getByTestId('drawer-tab-themes').click();
+    await page.getByTestId('theme-card-ember').click();
+    await expect.poll(sound).toBe('fire');
+    await page.getByTestId('drawer-tab-style').click();
+    await page.getByTestId('style-sound').uncheck();
+    await expect.poll(sound).toBe('off');
+    await app.close();
+  });
+});

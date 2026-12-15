@@ -8,12 +8,16 @@
   const Themes = window.AuraThemes;
   const Effects = window.AuraEffects;
   const Dashboard = window.AuraDashboard;
+  const Profiles = window.AuraProfiles;
+  const Style = window.AuraStyle;
+  const Sound = window.AuraSound;
+  const Palette = window.AuraPalette;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
     platform: 'web',
     minimize() {}, toggleMaximize() {}, close() {}, toggleFullscreen() {}, openExternal() {},
-    clearBrowsingData: async () => true,
+    clearBrowsingData: async () => true, newWindow: null,
     onWindowState() {}, onOpenTab() {}, onCommand() {},
   };
 
@@ -31,14 +35,14 @@
   const store = {
     get(key, fallback) {
       try {
-        const raw = localStorage.getItem(`aura:${key}`);
+        const raw = localStorage.getItem(`${Profiles.storePrefix}${key}`);
         return raw === null ? fallback : JSON.parse(raw);
       } catch {
         return fallback;
       }
     },
     set(key, value) {
-      try { localStorage.setItem(`aura:${key}`, JSON.stringify(value)); } catch { /* quota */ }
+      try { localStorage.setItem(`${Profiles.storePrefix}${key}`, JSON.stringify(value)); } catch { /* quota */ }
     },
   };
 
@@ -53,6 +57,7 @@
     dashboard: true,
     city: '',
     name: '',
+    ...window.AuraStyle.DEFAULTS,
   };
   const DEFAULT_LINKS = [
     { title: 'GitHub', url: 'https://github.com' },
@@ -171,7 +176,7 @@
 
   function mountView(tab, url) {
     const wv = document.createElement('webview');
-    wv.setAttribute('partition', 'persist:aura');
+    wv.setAttribute('partition', Profiles.partition); // each profile has its own cookies & logins
     wv.setAttribute('allowpopups', '');
     wv.setAttribute('data-testid', `webview-${tab.id}`);
     wv.dataset.tabId = String(tab.id);
@@ -420,6 +425,7 @@
 
   function fitTabs() {
     const strip = $('#tabs');
+    if (document.body.classList.contains('layout-vertical')) { strip.classList.remove('tabs-narrow'); return; }
     const available = $('#tabbar').clientWidth - 220;
     strip.classList.toggle('tabs-narrow', tabs.length > 0 && available / tabs.length < 92);
   }
@@ -719,6 +725,8 @@
       root.dataset.scheme = theme.scheme;
       root.style.colorScheme = theme.scheme;
       applyWallpaper(theme.id);
+      Style.afterTheme(theme);
+      Sound.set(theme.effect.type, { enabled: settings.sound, volume: settings.volume });
       currentTheme = theme;
       Effects.set(theme.effect.type, { enabled: settings.effects, intensity: settings.intensity });
       $('#theme-glyph').textContent = theme.glyph;
@@ -835,7 +843,7 @@
     $('#drawer').classList.add('open');
     $('#drawer').setAttribute('aria-hidden', 'false');
     $('#scrim').hidden = false;
-    $$('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.pane === pane));
+    $$('.drawer-head .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.pane === pane));
     $$('.drawer-pane').forEach((p) => { p.hidden = p.dataset.pane !== pane; });
   }
   function closeDrawer() {
@@ -914,18 +922,18 @@
       }
     });
     $('#set-wallpaper-clear').addEventListener('click', () => {
-      localStorage.removeItem(`aura:wall:${currentTheme.id}`);
+      localStorage.removeItem(`${Profiles.storePrefix}wall:${currentTheme.id}`);
       applyWallpaper(currentTheme.id);
       toast('Wallpaper removed');
     });
     $('#set-clear').addEventListener('click', async () => {
       history = [];
       store.set('history', []);
-      await bridge.clearBrowsingData();
+      await bridge.clearBrowsingData(Profiles.partition);
       toast('History, cookies and cache cleared');
     });
 
-    $$('.seg-btn').forEach((b) => b.addEventListener('click', () => openDrawer(b.dataset.pane)));
+    $$('.drawer-head .seg-btn').forEach((b) => b.addEventListener('click', () => openDrawer(b.dataset.pane)));
     $('#drawer-close').addEventListener('click', closeDrawer);
     $('#scrim').addEventListener('click', closeDrawer);
   }
@@ -995,12 +1003,15 @@
       case 'next-tab': cycleTab(1); break;
       case 'prev-tab': cycleTab(-1); break;
       case 'themes': drawerOpen() ? closeDrawer() : openDrawer('themes'); break;
+      case 'palette': closeDrawer(); Palette.toggle(); break;
+      case 'zen': Style.toggleZen(); break;
       case 'zoom-in': zoom(1); break;
       case 'zoom-out': zoom(-1); break;
       case 'zoom-reset': zoom(0); break;
       case 'fullscreen': bridge.toggleFullscreen(); break;
       case 'escape':
-        if (drawerOpen()) closeDrawer();
+        if (Palette.isOpen()) Palette.close();
+        else if (drawerOpen()) closeDrawer();
         else if (!$('#findbar').hidden) closeFind();
         else if (tab && tab.loading && tab.view && tab.ready) tab.view.stop();
         break;
@@ -1020,6 +1031,8 @@
     const k = e.key.toLowerCase();
     if (ctrl && e.shiftKey && k === 't') return 'reopen-tab';
     if (ctrl && e.shiftKey && k === 'k') return 'themes';
+    if (ctrl && e.shiftKey && k === 'z') return 'zen';
+    if (ctrl && !e.shiftKey && k === 'k') return 'palette';
     if (ctrl && e.key === 'Tab') return e.shiftKey ? 'prev-tab' : 'next-tab';
     if (ctrl && !e.shiftKey && !e.altKey) {
       if (k === 't') return 'new-tab';
@@ -1086,14 +1099,160 @@
   }
 
   /* ------------------------------------------------------------ boot */
-  function restoreSession() {
+  /** Reopen the last session. A window opened for a link (e.g. a new account's sign-in page) starts on that link. */
+  function restoreSession(initial) {
     const session = store.get('session', null);
     const urls = session && Array.isArray(session.urls) ? session.urls.filter((u) => typeof u === 'string') : [];
     if (urls.some((u) => u !== NEWTAB)) {
       urls.forEach((u) => createTab(u, { activate: false }));
       const idx = Math.max(0, Math.min(tabs.length - 1, session.active | 0));
       activateTab(tabs[idx].id);
-    } else createTab(NEWTAB);
+      if (initial) createTab(initial);
+    } else createTab(initial || NEWTAB);
+  }
+
+  /* ------------------------------------------------------------ accounts & profiles */
+  function renderProfileButton() {
+    const btn = $('#btn-profile');
+    const me = Profiles.current();
+    btn.replaceChildren(Profiles.avatar(me, 26));
+    btn.title = me.email ? `${me.name} — ${me.email}` : `${me.name} (profile)`;
+    btn.onclick = () => (drawerOpen() ? closeDrawer() : openDrawer('accounts'));
+    document.title = 'Aura';
+  }
+
+  function switchProfileHere(id) {
+    location.href = `index.html?profile=${encodeURIComponent(id)}`;
+  }
+
+  function openProfileWindow(id, url) {
+    if (bridge.newWindow) bridge.newWindow(id, url || undefined);
+    else switchProfileHere(id);
+  }
+
+  let addingProvider = null;
+  function renderAccounts() {
+    const pane = $('#pane-accounts');
+    const me = Profiles.current();
+    const P = Profiles.PROVIDERS;
+
+    const nameInput = el('input', { type: 'text', value: me.name, maxlength: '32', 'data-testid': 'profile-name', 'aria-label': 'Profile name' });
+    nameInput.addEventListener('change', () => {
+      Profiles.update(me.id, { name: nameInput.value.trim() || me.name });
+      if (me.id === 'default' || !settings.name) { settings.name = nameInput.value.trim(); saveSettings(); tickClock(); }
+      renderProfileButton();
+      renderAccounts();
+    });
+    const hero = el('div', { class: 'acct-hero' }, [
+      Profiles.avatar(me, 52),
+      el('div', { class: 'acct-hero-text' }, [
+        nameInput,
+        el('span', { class: 'acct-email', text: me.email || 'No account linked to this profile yet' }),
+        el('span', { class: 'acct-note', text: 'This window · its logins, bookmarks and theme are its own' }),
+      ]),
+    ]);
+
+    const rows = Profiles.list().filter((p) => p.id !== me.id).map((p) => el('li', { 'data-testid': `profile-row-${p.id}` }, [
+      Profiles.avatar(p, 32),
+      el('div', { class: 'acct-row-text' }, [el('b', { text: p.name }), el('span', { text: p.email || (P[p.provider] ? P[p.provider].name : 'Profile') })]),
+      el('button', { class: 'chip-btn', text: 'Open', title: 'Open in a new window', 'data-testid': `profile-open-${p.id}`, onclick: () => openProfileWindow(p.id) }),
+      el('button', { class: 'chip-btn ghost', text: 'Switch', title: 'Switch this window to this profile', onclick: () => switchProfileHere(p.id) }),
+      p.id === 'default' ? null : el('button', {
+        class: 'chip-btn danger', text: '×', title: 'Remove this profile and its data from this computer', 'aria-label': `Remove ${p.name}`,
+        onclick: async (e) => {
+          const b = e.currentTarget;
+          if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Remove?'; return; }
+          if (Profiles.remove(p.id)) {
+            await bridge.clearBrowsingData(Profiles.partitionFor(p.id));
+            toast(`${p.name} removed from this computer`);
+            renderAccounts();
+          }
+        },
+      }),
+    ]));
+
+    const tiles = el('div', { class: 'provider-grid', 'data-testid': 'provider-grid' }, Object.entries(P).map(([id, p]) => el('button', {
+      class: `provider-tile${addingProvider === id ? ' active' : ''}`,
+      style: `--tint:${p.tint}`,
+      'data-testid': `provider-${id}`,
+      onclick: () => { addingProvider = addingProvider === id ? null : id; renderAccounts(); },
+    }, [el('span', { class: 'provider-mark', text: p.mark }), el('span', { text: p.name })])));
+
+    let form = null;
+    if (addingProvider) {
+      const prov = P[addingProvider];
+      const email = el('input', { type: 'email', placeholder: addingProvider === 'other' ? 'you@yourdomain.com' : `you@${prov.domains[0]}`, 'data-testid': 'account-email', 'aria-label': 'Email address' });
+      const name = el('input', { type: 'text', placeholder: 'Name for this profile (optional)', maxlength: '32', 'data-testid': 'account-name', 'aria-label': 'Profile name' });
+      const webmail = addingProvider === 'other' ? el('input', { type: 'url', placeholder: 'Webmail address, e.g. mail.yourdomain.com (optional)', 'data-testid': 'account-webmail', 'aria-label': 'Webmail address' }) : null;
+      const separate = el('input', { type: 'checkbox', class: 'switch', checked: true, 'data-testid': 'account-separate', id: 'account-separate' });
+      const msg = el('p', { class: 'acct-msg', 'data-testid': 'account-msg', role: 'alert' });
+      email.addEventListener('input', () => {
+        const guess = Profiles.detectProvider(email.value);
+        msg.textContent = guess && guess !== addingProvider ? `That looks like a ${P[guess].name} address.` : '';
+      });
+      const submit = () => {
+        const address = email.value.trim();
+        if (!Profiles.validEmail(address)) { msg.textContent = 'Enter a valid email address, like name@example.com'; email.focus(); return; }
+        let signIn = prov.signIn(address);
+        if (webmail && webmail.value.trim()) signIn = toUrl(webmail.value.trim());
+        if (separate.checked) {
+          const p = Profiles.create({ name: name.value, email: address, provider: addingProvider, theme: currentTheme.id });
+          addingProvider = null;
+          renderAccounts();
+          openProfileWindow(p.id, signIn);
+          toast(`${p.name} added — sign in in the new window`);
+        } else {
+          if (!me.email) Profiles.update(me.id, { email: address, provider: addingProvider });
+          addingProvider = null;
+          renderProfileButton();
+          renderAccounts();
+          closeDrawer();
+          if (signIn) createTab(signIn);
+          toast(signIn ? `Sign in to ${prov.name} in this tab` : 'Account saved to this profile');
+        }
+      };
+      email.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+      form = el('div', { class: 'acct-form', 'data-testid': 'account-form' }, [
+        email, name, webmail,
+        el('div', { class: 'field row' }, [el('label', { for: 'account-separate', html: 'Separate profile <span class="hint">own logins, bookmarks &amp; theme, in its own window</span>' }), separate]),
+        msg,
+        el('button', { class: 'pill-btn', text: `Add ${prov.name} account`, 'data-testid': 'account-submit', onclick: submit }),
+        el('p', { class: 'acct-privacy', text: 'You sign in on the provider’s own page. Aura never sees or stores your password; the address stays on this computer.' }),
+      ]);
+    }
+
+    pane.replaceChildren(...[
+      hero,
+      rows.length ? el('h4', { class: 'pane-h', text: 'Other profiles' }) : null,
+      rows.length ? el('ul', { class: 'acct-list', 'data-testid': 'profile-list' }, rows) : null,
+      el('h4', { class: 'pane-h', text: 'Add an account' }),
+      el('p', { class: 'pane-lead', text: 'Google, Microsoft, Apple, Yahoo, Proton, Zoho or any email. Keep each one in its own profile to stay signed in to several at once.' }),
+      tiles,
+      form,
+    ].filter(Boolean));
+  }
+
+  /* ------------------------------------------------------------ command palette */
+  function paletteItems(q) {
+    const items = [];
+    const action = (title, hint, run, keywords = '', weight = 6) => items.push({ kind: 'Action', title, hint, run, keywords, weight });
+    action('New tab', 'Ctrl T', () => createTab(NEWTAB), 'open', 8);
+    action('Reopen closed tab', 'Ctrl Shift T', reopenClosedTab, 'undo restore');
+    action(settings.zen ? 'Leave Zen mode' : 'Zen mode', 'Ctrl Shift Z', () => Style.toggleZen(), 'focus hide toolbar distraction');
+    action(settings.layout === 'vertical' ? 'Tabs on top' : 'Vertical tabs', 'Layout', () => Style.setLayout(settings.layout === 'vertical' ? 'top' : 'vertical'), 'sidebar layout');
+    action('Theme gallery', 'Ctrl Shift K', () => openDrawer('themes'), 'themes look');
+    action('Style studio', 'Layout, corners, accent, sound', () => openDrawer('style'), 'customize appearance');
+    action('Add an account', 'Google, Microsoft, any email', () => { openDrawer('accounts'); }, 'sign in login gmail outlook profile');
+    action('Settings', '', () => openDrawer('settings'), 'preferences options');
+    action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
+    tabs.forEach((t) => items.push({ kind: 'Tab', title: t.title, hint: t.url === NEWTAB ? '' : hostOf(t.url), run: () => activateTab(t.id), weight: t.url === NEWTAB ? 1 : 10, keywords: t.url }));
+    Themes.list.forEach((t) => items.push({ kind: 'Theme', title: t.name, hint: t.mood, run: () => chooseTheme(t.id, null), weight: 2, keywords: 'theme' }));
+    Profiles.list().filter((p) => p.id !== Profiles.currentId).forEach((p) => items.push({ kind: 'Profile', title: p.name, hint: p.email, run: () => openProfileWindow(p.id), weight: 3, keywords: `profile account ${p.email}` }));
+    if (q) {
+      bookmarks.forEach((b) => items.push({ kind: 'Bookmark', title: b.title, hint: hostOf(b.url), run: () => navigate(b.url), weight: 5, keywords: b.url }));
+      history.slice(0, 120).forEach((h) => items.push({ kind: 'History', title: h.title || hostOf(h.url), hint: hostOf(h.url), run: () => navigate(h.url), weight: 1, keywords: h.url }));
+    }
+    return items;
   }
 
   function boot() {
@@ -1101,6 +1260,7 @@
     paintIcons();
     Effects.init($('#fx'));
     renderThemeGallery();
+    Style.init({ settings, save: saveSettings, reapplyTheme: () => applyTheme(currentTheme.id), toast });
     applyTheme(effectiveThemeId());
     applyFxPlacement();
     wireOmnibox();
@@ -1111,6 +1271,9 @@
     wireToolbar();
     renderBookmarks();
     renderQuickLinks();
+    Palette.init(paletteItems, (q) => navigate(q));
+    renderProfileButton();
+    renderAccounts();
     Dashboard.init({
       store,
       settings,
@@ -1135,8 +1298,7 @@
     }, 1000);
 
     const initial = new URLSearchParams(location.search).get('url');
-    restoreSession();
-    if (initial) navigate(initial);
+    restoreSession(initial);
   }
 
   // Small read-only surface for automated UI tests.
@@ -1145,6 +1307,7 @@
     theme: () => currentTheme && currentTheme.id,
     settings: () => ({ ...settings }),
     effect: () => Effects.type,
+    profile: () => ({ ...Profiles.current(), partition: Profiles.partition }),
     toUrl,
   };
 

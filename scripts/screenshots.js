@@ -35,6 +35,8 @@ const OUT = path.join(ROOT, 'docs', 'screenshots');
       { text: 'Update Postman collection', done: false },
     ]));
     localStorage.setItem('aura:settings', JSON.stringify({ name: 'Harshal', city: 'Manali', theme: 'glacier' }));
+    window.AuraProfiles.update('default', { name: 'Harshal' });
+    window.AuraProfiles.create({ name: 'Work', email: 'you@outlook.com', provider: 'microsoft', theme: 'paper' });
   });
   await app.close();
 
@@ -96,6 +98,35 @@ const OUT = path.join(ROOT, 'docs', 'screenshots');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: path.join(OUT, 'browsing-neon.png') });
 
+  // Vertical sidebar + compact density, on Aurora.
+  await page.getByTestId('btn-settings').click();
+  await page.getByTestId('drawer-tab-style').click();
+  await page.getByTestId('style-layout-vertical').click();
+  await page.getByTestId('drawer-tab-themes').click();
+  await page.getByTestId('theme-card-aurora').click();
+  await page.getByTestId('drawer-close').click();
+  await page.mouse.move(700, 500);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: path.join(OUT, 'vertical-aurora.png') });
+
+  // Command palette over the sidebar layout.
+  await page.keyboard.press('Control+K');
+  await page.getByTestId('palette-input').fill('th');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(OUT, 'palette.png') });
+  await page.keyboard.press('Escape');
+
+  // Accounts drawer on Sakura, back on top tabs.
+  await page.getByTestId('btn-settings').click();
+  await page.getByTestId('drawer-tab-style').click();
+  await page.getByTestId('style-layout-top').click();
+  await page.getByTestId('drawer-tab-themes').click();
+  await page.getByTestId('theme-card-sakura').click();
+  await page.getByTestId('drawer-tab-accounts').click();
+  await page.getByTestId('provider-google').click();
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: path.join(OUT, 'accounts.png') });
+
   await app.close();
-  console.log(`Saved ${ids.length + 2} screenshots to ${path.relative(ROOT, OUT)}`);
+  console.log(`Saved ${ids.length + 5} screenshots to ${path.relative(ROOT, OUT)}`);
 })();

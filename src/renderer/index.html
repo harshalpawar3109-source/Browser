@@ -46,6 +46,7 @@
         <span class="theme-btn-glyph" id="theme-glyph"></span>
       </button>
       <button class="icon-btn" id="btn-settings" data-testid="btn-settings" title="Settings" aria-label="Settings"></button>
+      <button class="icon-btn profile-btn" id="btn-profile" data-testid="btn-profile" title="Accounts &amp; profiles" aria-label="Accounts and profiles"></button>
     </nav>
 
     <div id="bookmarks-bar" data-testid="bookmarks-bar" class="glass-band"></div>
@@ -91,12 +92,26 @@
     </main>
   </div>
 
+  <div class="zen-hot top" aria-hidden="true"></div>
+  <div class="zen-hot left" aria-hidden="true"></div>
+
   <div id="scrim" data-testid="scrim" hidden></div>
+
+  <div id="palette" data-testid="palette" hidden>
+    <div class="palette-box" role="dialog" aria-label="Command palette">
+      <input id="palette-input" data-testid="palette-input" type="text" spellcheck="false" autocomplete="off"
+             placeholder="Jump to a tab, bookmark, theme or action…" aria-label="Command palette" />
+      <ul id="palette-list" role="listbox"></ul>
+      <p class="palette-foot"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</p>
+    </div>
+  </div>
 
   <aside id="drawer" data-testid="drawer" aria-label="Themes and settings" aria-hidden="true">
     <div class="drawer-head">
       <div class="seg" role="tablist">
         <button class="seg-btn active" data-pane="themes" data-testid="drawer-tab-themes" role="tab">Themes</button>
+        <button class="seg-btn" data-pane="style" data-testid="drawer-tab-style" role="tab">Style</button>
+        <button class="seg-btn" data-pane="accounts" data-testid="drawer-tab-accounts" role="tab">Accounts</button>
         <button class="seg-btn" data-pane="settings" data-testid="drawer-tab-settings" role="tab">Settings</button>
       </div>
       <button class="icon-btn" id="drawer-close" data-testid="drawer-close" aria-label="Close panel"></button>
@@ -106,6 +121,9 @@
       <p class="pane-lead">Every theme re-skins the whole browser — glass, type, colour and its own living backdrop.</p>
       <div class="theme-grid" id="theme-grid" data-testid="theme-grid"></div>
     </div>
+
+    <div class="drawer-pane" data-pane="style" id="pane-style" data-testid="pane-style" hidden></div>
+    <div class="drawer-pane" data-pane="accounts" id="pane-accounts" data-testid="pane-accounts" hidden></div>
 
     <div class="drawer-pane" data-pane="settings" id="pane-settings" hidden>
       <div class="field">
@@ -180,10 +198,14 @@
 
   <div id="toast" data-testid="toast" role="status" aria-live="polite"></div>
 
+  <script src="profiles.js"></script>
   <script src="icons.js"></script>
   <script src="themes.js"></script>
   <script src="effects.js"></script>
   <script src="dashboard.js"></script>
+  <script src="sound.js"></script>
+  <script src="style.js"></script>
+  <script src="palette.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

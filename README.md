@@ -62,6 +62,49 @@ sweeps in from where you clicked.
 
 **Your own wallpaper:** Settings → *Wallpaper for this theme* puts any photo behind that theme's glass and effects.
 
+## Accounts and profiles
+
+Add any email account, including Google, Microsoft (Outlook, Hotmail, Live, or work and school), Apple iCloud,
+Yahoo, Proton, Zoho or any other address. Open the avatar at the end of the toolbar, then **Accounts**:
+
+- **Separate profile (default):** the account gets its own window, with its own cookies and logins, bookmarks,
+  history, dashboard and theme. You can stay signed in to a personal Gmail and a work Outlook at the same time,
+  side by side.
+- **Same profile:** the provider's sign-in page opens in a new tab of the current window.
+
+You always sign in on the provider's own page. Aura never sees your password. The address is kept on this
+computer only, as a label for the profile. Removing a profile also deletes its cookies and saved data.
+
+> **About Google sign-in.** Google blocks sign-in from some embedded browsers. Aura identifies itself as plain
+> Chrome, which usually avoids that block. If Google still answers *"This browser or app may not be secure"*,
+> sign in to that account in your normal browser for now. Microsoft, Apple, Yahoo, Proton and Zoho don't apply
+> this block.
+
+![Accounts](docs/screenshots/accounts.png)
+
+## Style Studio
+
+These settings sit on top of any theme and stay when you switch themes (Theme panel → **Style**):
+
+- **Layout:** tabs on top, or a floating glass **vertical sidebar** that fits many more tabs on a wide screen.
+- **Density:** comfortable or compact.
+- **Corners:** the theme's own, soft and pillowy, or crisp and square.
+- **Frost:** how much the glass blurs what's behind it.
+- **Accent:** keep the theme's accent colour or pick your own. Text on buttons switches between light and dark
+  automatically so it stays readable.
+- **Zen mode (Ctrl+Shift+Z):** the browser chrome slides away. Move the pointer to the top edge, or the left edge
+  in sidebar layout, and it comes back.
+- **Ambient sound:** a quiet soundscape generated live to match the theme. Frost and Glacier get wind, Monsoon
+  rain, Ember a crackling fire, Abyss underwater hum, Verdant crickets, Cosmos and Aurora a deep-space drone,
+  Neon city hum, Sakura wind chimes and Dune desert wind. It is off by default and has its own volume.
+
+**Command palette (Ctrl+K):** type to jump to an open tab, a bookmark, a page from history, a theme, a profile,
+or an action such as *Zen mode*, *Vertical tabs* or *Add an account*.
+
+| Vertical sidebar (Aurora) | Command palette |
+|---|---|
+| ![](docs/screenshots/vertical-aurora.png) | ![](docs/screenshots/palette.png) |
+
 ## The new-tab dashboard
 
 Frosted cards that pick up the current theme:
@@ -93,7 +136,9 @@ page with retry, session restore, pop-ups open as tabs, full-screen video, and a
 | Ctrl D | Bookmark page (right-click a bookmark to remove) |
 | Ctrl + / − / 0 | Zoom |
 | Alt ← / Alt → | Back / forward |
+| Ctrl K | Command palette |
 | Ctrl Shift K | Theme gallery |
+| Ctrl Shift Z | Zen mode |
 | F11 / F12 | Full screen / DevTools for the chrome |
 
 ## Run from source (developers)
@@ -135,10 +180,16 @@ release. Open the Releases page, check it, and press **Publish release**.
 
 ## Tests
 
-The suite drives the real Electron app with Playwright: 16 end-to-end checks covering boot, all 12 themes and
-their effects, theme persistence, the automatic modes, address-bar parsing (positive, negative and boundary
-inputs), tabs and shortcuts, bookmarks, the error page, omnibox suggestions and every dashboard card. The weather
-tests use mocked Open-Meteo responses, so they run offline.
+The suite drives the real Electron app with Playwright: 24 end-to-end checks.
+
+- **Core:** boot, all 12 themes and their effects, theme persistence, and the automatic modes.
+- **Browsing:** address-bar parsing (positive, negative and boundary inputs), tabs and shortcuts, bookmarks, the
+  error page, omnibox suggestions and every dashboard card.
+- **Accounts:** the clean user agent, rejection of invalid email addresses, a separate account getting its own
+  window, storage and cookie partition, and the main process refusing an unknown partition.
+- **Style:** Style Studio settings surviving a restart, the Ctrl+K palette, Zen mode and the ambient-sound mapping.
+
+The weather tests use mocked Open-Meteo responses, so the suite runs offline.
 
 ```bash
 npm test
@@ -149,8 +200,8 @@ On a headless Linux box, wrap it in a virtual display: `xvfb-run -a npm test`.
 
 ## Privacy
 
-Aura has no accounts, analytics or telemetry. History, bookmarks, tasks and stats are stored only on
-your computer. The only service the interface itself contacts is Open-Meteo, and only after you enter a city.
+Aura has no Aura account, cloud sync, analytics or telemetry. History, bookmarks, tasks, stats and the email
+addresses you add as profiles are stored only on your computer. Sign-in happens on each provider's own page. The only service the interface itself contacts is Open-Meteo, and only after you enter a city.
 
 ## How it's built
 
@@ -160,7 +211,11 @@ src/main/preload.js     the small, typed bridge the UI is allowed to use
 src/renderer/themes.js  every theme as one object of design tokens (+ season/time/weather mapping)
 src/renderer/effects.js the ambient canvas engine (one particle system per theme)
 src/renderer/dashboard.js new-tab cards, visit stats, Open-Meteo weather
-src/renderer/app.js     tabs, navigation, omnibox, bookmarks, settings, theme switching
+src/renderer/profiles.js  accounts → profiles (own storage prefix + own cookie partition per profile)
+src/renderer/style.js   Style Studio: layout, density, corners, frost, accent, zen
+src/renderer/sound.js   live Web Audio soundscapes, one per effect
+src/renderer/palette.js the Ctrl+K command palette
+src/renderer/app.js     tabs, navigation, omnibox, bookmarks, settings, accounts pane, theme switching
 ```
 
 **Add your own theme:** copy an object in `themes.js`, change the colours, fonts and `effect.type`

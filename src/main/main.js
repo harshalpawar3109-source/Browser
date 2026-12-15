@@ -9,6 +9,15 @@ if (process.env.AURA_USER_DATA) {
 }
 
 const isMac = process.platform === 'darwin';
+const PARTITION_RE = /^persist:aura(-[a-z0-9]{4,40})?$/;
+const PROFILE_RE = /^[a-z0-9]{4,40}$|^default$/;
+
+// Aura is a Chromium browser, so it identifies as Chrome (like Brave or Vivaldi do) instead of
+// advertising "Electron/x" and the app name — sites such as Google refuse sign-in to embedded shells.
+app.userAgentFallback = app.userAgentFallback
+  .replace(/\s*Electron\/\S+/g, '')
+  .replace(/\s*aura-browser\/\S+/gi, '')
+  .replace(/\s*Aura\/\S+/g, '');
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'data:', 'about:', 'file:']);
 
 // Shortcuts we want to work even while focus is inside a web page.
@@ -35,6 +44,8 @@ const PAGE_SHORTCUTS = {
   'f11': 'fullscreen',
 };
 for (let i = 1; i <= 9; i++) PAGE_SHORTCUTS[`ctrl+${i}`] = `tab-${i}`;
+PAGE_SHORTCUTS['ctrl+k'] = 'palette';
+PAGE_SHORTCUTS['ctrl+shift+z'] = 'zen';
 
 function acceleratorFor(input) {
   const parts = [];
@@ -45,7 +56,7 @@ function acceleratorFor(input) {
   return parts.join('+');
 }
 
-function createWindow() {
+function createWindow({ profile, url } = {}) {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -68,7 +79,10 @@ function createWindow() {
     },
   });
 
-  win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  const query = {};
+  if (profile && PROFILE_RE.test(profile)) query.profile = profile;
+  if (url && /^https?:\/\//i.test(url)) query.url = url;
+  win.loadFile(path.join(__dirname, '../renderer/index.html'), { query });
   win.once('ready-to-show', () => win.show());
 
   const sendState = () => {
@@ -96,6 +110,10 @@ function createWindow() {
 app.on('web-contents-created', (_event, contents) => {
   // Harden every <webview> before it attaches: no node, no custom preload, only web protocols.
   contents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (!PARTITION_RE.test(params.partition || '')) {
+      event.preventDefault(); // only Aura's own profile sessions may host pages
+      return;
+    }
     delete webPreferences.preload;
     webPreferences.nodeIntegration = false;
     webPreferences.nodeIntegrationInSubFrames = false;
@@ -150,19 +168,26 @@ ipcMain.on('shell:open-external', (_e, url) => {
     if (protocol === 'http:' || protocol === 'https:' || protocol === 'mailto:') shell.openExternal(url);
   } catch { /* ignore malformed */ }
 });
-ipcMain.handle('browser:clear-data', async () => {
-  const ses = session.fromPartition('persist:aura');
+ipcMain.on('win:new', (_e, { profile, url } = {}) => createWindow({ profile, url }));
+ipcMain.handle('browser:clear-data', async (_e, partition) => {
+  const ses = session.fromPartition(PARTITION_RE.test(partition || '') ? partition : 'persist:aura');
   await ses.clearStorageData();
   await ses.clearCache();
   return true;
 });
 
-app.whenReady().then(() => {
+// Every profile gets its own session (cookies, logins, cache). Give each the same rules.
+function hardenSession(ses) {
+  ses.setUserAgent(app.userAgentFallback);
   // Deny permission prompts we don't surface in the UI yet (camera, mic, geolocation...).
-  const ses = session.fromPartition('persist:aura');
   ses.setPermissionRequestHandler((_wc, permission, callback) => {
     callback(['fullscreen', 'clipboard-sanitized-write', 'notifications'].includes(permission));
   });
+}
+app.on('session-created', hardenSession);
+
+app.whenReady().then(() => {
+  hardenSession(session.defaultSession);
 
   createWindow();
   app.on('activate', () => {
