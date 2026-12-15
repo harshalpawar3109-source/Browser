@@ -81,6 +81,13 @@ computer only, as a label for the profile. Removing a profile also deletes its c
 > its checks at any time. If it ever blocks you again, sign in to that account in your normal browser and
 > [open an issue](https://github.com/harshalpawar3109-source/Browser/issues).
 
+**Email autofill, with permission.** When a secure (https) site shows an email or username box, a bar drops
+down over the page offering the addresses saved in your profiles: *Use your email on bank.example.com?* Pick an
+address and choose **Fill** (just this once), **Always here** (fills it automatically on this site from then on)
+or **Not here** (never asks on this site). Nothing reaches the page until you choose. Insecure (http) pages are
+never offered your email. Accounts → *Email autofill* lists every site you've decided on, lets you **Forget** a
+choice, and turns the feature off. Aura never fills passwords.
+
 ![Accounts](docs/screenshots/accounts.png)
 
 ## Style Studio
@@ -181,7 +188,7 @@ release. Open the Releases page, check it, and press **Publish release**.
 
 ## Tests
 
-The suite drives the real Electron app with Playwright: 25 end-to-end checks.
+The suite drives the real Electron app with Playwright: 28 end-to-end checks.
 
 - **Core:** boot, all 12 themes and their effects, theme persistence, and the automatic modes.
 - **Browsing:** address-bar parsing (positive, negative and boundary inputs), tabs and shortcuts, bookmarks, the
@@ -189,6 +196,9 @@ The suite drives the real Electron app with Playwright: 25 end-to-end checks.
 - **Accounts:** the clean user agent, the real identity on Google's sign-in pages only (tested with a local HTTPS
   stand-in for Google), rejection of invalid email addresses, a separate account getting its own
   window, storage and cookie partition, and the main process refusing an unknown partition.
+- **Email autofill:** the bar asks before anything is filled, *Fill* works once only, *Always here* and
+  *Not here* are remembered, *Forget* undoes a choice, and nothing is offered on insecure pages, pages without an
+  email box, or when the feature is off.
 - **Style:** Style Studio settings surviving a restart, the Ctrl+K palette, Zen mode and the ambient-sound mapping.
 
 The weather tests use mocked Open-Meteo responses, so the suite runs offline.
@@ -217,6 +227,7 @@ src/renderer/profiles.js  accounts → profiles (own storage prefix + own cookie
 src/renderer/style.js   Style Studio: layout, density, corners, frost, accent, zen
 src/renderer/sound.js   live Web Audio soundscapes, one per effect
 src/renderer/palette.js the Ctrl+K command palette
+src/renderer/autofill.js  email autofill: detects email boxes, asks in a bar, remembers per-site choices
 src/renderer/app.js     tabs, navigation, omnibox, bookmarks, settings, accounts pane, theme switching
 ```
 

@@ -12,6 +12,7 @@
   const Style = window.AuraStyle;
   const Sound = window.AuraSound;
   const Palette = window.AuraPalette;
+  const Autofill = window.AuraAutofill;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
@@ -183,6 +184,7 @@
     wv.className = tab.id === activeId ? '' : 'hidden';
     wv.src = url;
     wireView(tab, wv);
+    Autofill.attach(tab, wv);
     $('#views').appendChild(wv);
     tab.view = wv;
     tab.ready = false;
@@ -255,6 +257,7 @@
     activeId = id;
     for (const t of tabs) if (t.view) t.view.classList.toggle('hidden', t.id !== id);
     closeFind();
+    Autofill.hide();
     renderTabs();
     updateChrome();
     saveSession();
@@ -845,6 +848,7 @@
     $('#scrim').hidden = false;
     $$('.drawer-head .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.pane === pane));
     $$('.drawer-pane').forEach((p) => { p.hidden = p.dataset.pane !== pane; });
+    if (pane === 'accounts') renderAccounts(); // profiles and autofill choices may have changed since
   }
   function closeDrawer() {
     $('#drawer').classList.remove('open');
@@ -1229,6 +1233,9 @@
       el('p', { class: 'pane-lead', text: 'Google, Microsoft, Apple, Yahoo, Proton, Zoho or any email. Keep each one in its own profile to stay signed in to several at once.' }),
       tiles,
       form,
+      el('h4', { class: 'pane-h', text: 'Email autofill' }),
+      el('p', { class: 'pane-lead', text: 'When a site asks for your email, Aura offers the addresses above in a bar over the page. Nothing is filled until you say so.' }),
+      Autofill.renderSettings(),
     ].filter(Boolean));
   }
 
@@ -1272,6 +1279,15 @@
     renderBookmarks();
     renderQuickLinks();
     Palette.init(paletteItems, (q) => navigate(q));
+    Autofill.init({
+      store,
+      toast,
+      activeTab,
+      // Every address saved in a profile on this computer, this window's own first.
+      emails: () => [...new Set([Profiles.current().email, ...Profiles.list().map((p) => p.email)]
+        .filter((e) => e && Profiles.validEmail(e)))],
+      avatarFor: (email) => Profiles.avatar(Profiles.list().find((p) => p.email === email) || Profiles.current(), 26),
+    });
     renderProfileButton();
     renderAccounts();
     Dashboard.init({

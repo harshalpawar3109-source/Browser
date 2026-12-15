@@ -492,3 +492,122 @@ test.describe('Aura — style studio, palette & zen', () => {
     await app.close();
   });
 });
+
+test.describe('Aura — email autofill (asks first)', () => {
+  let server; let port; let dir;
+  test.beforeAll(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-tls-'));
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
+      '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' });
+    server = https.createServer({ key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) }, (req, res) => {
+      res.setHeader('content-type', 'text/html');
+      if (req.url.startsWith('/login')) return res.end('<!doctype html><title>Sign in</title><label>Email <input type=email id=identifierId autocomplete="username webauthn"></label><input type=password>');
+      if (req.url.startsWith('/password-only')) return res.end('<!doctype html><title>PIN</title><input type=password name=pin>');
+      return res.end('<!doctype html><title>Home</title><p>Nothing to fill</p>');
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    port = server.address().port;
+  });
+  test.afterAll(() => server && server.close());
+
+  const start = async () => {
+    const run = await launch({
+      args: [`--host-resolver-rules=MAP bank.example.com 127.0.0.1:${port}, MAP shop.example.com 127.0.0.1:${port}`,
+        '--ignore-certificate-errors', '--no-proxy-server'],
+    });
+    await run.page.evaluate(() => {
+      window.AuraProfiles.update('default', { email: 'me.personal@gmail.com', provider: 'google' });
+      window.AuraProfiles.create({ name: 'Work', email: 'me.work@outlook.com', provider: 'microsoft' });
+    });
+    return run;
+  };
+  const go = async (page, url) => {
+    await page.getByTestId('address-bar').fill(url);
+    // When the loaded page takes focus mid-keypress, Playwright can miss the key-up acknowledgement even
+    // though the app has navigated (checked: chrome and main process stay responsive). So judge by the
+    // navigation itself, not by the keypress promise.
+    await page.getByTestId('address-bar').press('Enter', { timeout: 5_000 }).catch(() => {});
+    await expect.poll(async () => (await tabs(page)).find((t) => t.active).url, { timeout: 15_000 }).toBe(url);
+  };
+  const fieldValue = (page) => page.evaluate(() => document.querySelector('webview:not(.hidden)').executeJavaScript(
+    "(document.querySelector('input[type=email]') || {}).value || ''"));
+
+  test('offers saved emails in a bar above the page and fills only after Fill is clicked', async () => {
+    const { app, page } = await start();
+    await go(page, 'https://bank.example.com/login');
+    const bar = page.getByTestId('fillbar');
+    await expect(bar).toBeVisible({ timeout: 15_000 });
+    await expect(bar).toContainText('bank.example.com');
+    // This window's own email comes first; other profiles' emails are offered too.
+    const select = page.getByTestId('fillbar-email');
+    await expect(select.locator('option')).toHaveText(['me.personal@gmail.com', 'me.work@outlook.com']);
+    expect(await fieldValue(page)).toBe(''); // nothing shared before consent
+    await select.selectOption('me.work@outlook.com');
+    await page.getByTestId('fillbar-fill').click();
+    await expect(bar).toBeHidden();
+    await expect.poll(() => fieldValue(page)).toBe('me.work@outlook.com');
+    // "Fill" is one-time: a fresh visit asks again.
+    await go(page, 'https://bank.example.com/login?again');
+    await expect(bar).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('fillbar-close').click();
+    await expect(bar).toBeHidden();
+    expect(await fieldValue(page)).toBe('');
+    await app.close();
+  });
+
+  test('"Always here" fills silently next time; "Not here" stops asking; both can be forgotten', async () => {
+    const { app, page } = await start();
+    const bar = page.getByTestId('fillbar');
+    await go(page, 'https://bank.example.com/login');
+    await expect(bar).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('fillbar-always').click();
+    await expect.poll(() => fieldValue(page)).toBe('me.personal@gmail.com');
+    await go(page, 'https://bank.example.com/login?next');
+    await expect.poll(() => fieldValue(page), { timeout: 15_000 }).toBe('me.personal@gmail.com');
+    await expect(bar).toBeHidden();
+
+    await go(page, 'https://shop.example.com/login');
+    await expect(bar).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('fillbar-never').click();
+    await go(page, 'https://shop.example.com/login?next');
+    await expect.poll(async () => (await tabs(page))[0].url).toContain('?next');
+    await page.waitForTimeout(2500);
+    await expect(bar).toBeHidden();
+    expect(await fieldValue(page)).toBe('');
+
+    // Accounts → Email autofill lists both choices; Forget undoes one.
+    await page.getByTestId('btn-profile').click();
+    await expect(page.getByTestId('autofill-site-bank.example.com')).toContainText('Always fills me.personal@gmail.com');
+    await expect(page.getByTestId('autofill-site-shop.example.com')).toContainText('Never offered');
+    await page.getByTestId('autofill-site-shop.example.com').getByRole('button', { name: /Forget/ }).click();
+    await expect(page.getByTestId('autofill-site-shop.example.com')).toHaveCount(0);
+    await page.getByTestId('drawer-close').click();
+    await go(page, 'https://shop.example.com/login?forgotten');
+    await expect(bar).toBeVisible({ timeout: 15_000 });
+    await app.close();
+  });
+
+  test('never offered on insecure pages, pages without an email box, or when switched off', async () => {
+    const { app, page } = await start();
+    const bar = page.getByTestId('fillbar');
+    // Not https (data: / http) → never.
+    await go(page, html('<input type=email autofocus>', 'Insecure form'));
+    await expect.poll(async () => (await tabs(page))[0].title).toBe('Insecure form');
+    await page.waitForTimeout(2500);
+    await expect(bar).toBeHidden();
+    // https, but only a password/PIN box → nothing to offer.
+    await go(page, 'https://bank.example.com/password-only');
+    await expect.poll(async () => (await tabs(page))[0].title).toBe('PIN');
+    await page.waitForTimeout(2500);
+    await expect(bar).toBeHidden();
+    // Switched off in Accounts → no bar even on a real login form.
+    await page.getByTestId('btn-profile').click();
+    await page.getByTestId('autofill-enabled').uncheck();
+    await page.getByTestId('drawer-close').click();
+    await go(page, 'https://bank.example.com/login');
+    await expect.poll(async () => (await tabs(page))[0].title).toBe('Sign in');
+    await page.waitForTimeout(2500);
+    await expect(bar).toBeHidden();
+    await app.close();
+  });
+});
