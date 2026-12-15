@@ -78,7 +78,9 @@ page with retry, session restore, pop-ups open as tabs, full-screen video, and a
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 20 or newer.
+You need [Node.js](https://nodejs.org) **22.12 or newer** (the current Electron will not install on Node 20).
+Check with `node -v`. To upgrade on a Mac, use the LTS installer from nodejs.org, `brew install node@22`, or
+`nvm install 22` (the repo has an `.nvmrc`). If an earlier `npm install` failed, delete `node_modules` first.
 
 ```bash
 git clone https://github.com/harshalpawar3109-source/Browser.git
