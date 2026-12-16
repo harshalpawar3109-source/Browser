@@ -29,10 +29,10 @@ test('passes on this checkout, which is fully installed', () => {
 });
 
 test('names every missing package and tells you to run npm install', () => {
-  const dir = fakeProject({ engines: { node: '>=1.0.0' }, dependencies: { zod: '1', '@anthropic-ai/sdk': '1' } }, ['zod']);
+  const dir = fakeProject({ engines: { node: '>=1.0.0' }, dependencies: { zod: '1', 'node-llama-cpp': '1' } }, ['zod']);
   const r = run(dir);
   expect(r.status).toBe(1);
-  expect(r.stderr).toContain('@anthropic-ai/sdk, electron');
+  expect(r.stderr).toContain('node-llama-cpp, electron');
   expect(r.stderr).not.toContain('zod');
   expect(r.stderr).toContain('npm install');
 });

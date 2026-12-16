@@ -27,8 +27,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Two Mac jobs so each installer carries only its own AI engine (Apple silicon: Metal; Intel: CPU).
           - os: macos-latest
-            target: --mac
+            target: --mac dmg:arm64
+          - os: macos-latest
+            target: --mac dmg:x64
+            engine: mac-x64
           - os: windows-latest
             target: --win
           - os: ubuntu-latest
@@ -41,6 +45,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # npm installs only this runner's engine (arm64); the Intel build swaps in the x64 one.
+      - name: Use the Intel Mac AI engine
+        if: matrix.engine == 'mac-x64'
+        run: |
+          npm install --no-save --force @node-llama-cpp/mac-x64@$(node -p "require('./node_modules/node-llama-cpp/package.json').version")
+          rm -rf node_modules/@node-llama-cpp/mac-arm64-metal
       - name: Build and upload installers
         run: npx electron-builder ${{ matrix.target }} --publish always
         env:

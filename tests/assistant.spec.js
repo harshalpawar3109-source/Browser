@@ -1,5 +1,6 @@
-// Aura assistant + voice: panel, quick commands, the Claude and Ollama loops (against local stand-ins),
-// input validation, safety confirmations, microphone permission and the aura-res:// resource scheme.
+// Aura assistant + voice: panel, quick commands, Aura's built-in brain (download, checks, the tool loop through a
+// scripted stand-in engine, and an opt-in run of a real model), Ollama, input validation, safety confirmations,
+// microphone permission and the aura-res:// resource scheme.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -7,10 +8,8 @@ const http = require('http');
 const { execFileSync } = require('child_process');
 const { test, expect } = require('@playwright/test');
 const { launch, html } = require('./helpers');
-const { mockServer, claudeReply, claudeError, ollamaReply } = require('./mock-ai');
+const { mockServer, ollamaReply, modelServer, readyBrainEnv, sha256 } = require('./mock-ai');
 const { readWav16k } = require('./wav');
-
-const KEY = 'sk-ant-test-0123456789abcdef';
 
 // A tiny local web page for the assistant to open, read and click on.
 function pageServer() {
@@ -30,6 +29,7 @@ const ask = async (page, text) => {
 };
 const tabCount = (page) => page.evaluate(() => window.__aura.tabs().length);
 const activeUrl = (page) => page.evaluate(() => window.__aura.tabs().find((t) => t.active).url);
+const lastReply = (page) => page.getByTestId('ai-msg-aura').last();
 
 test.describe('assistant panel and quick commands', () => {
   test('opens from the toolbar and Ctrl+J, shows suggestions, closes with Esc', async () => {
@@ -38,7 +38,7 @@ test.describe('assistant panel and quick commands', () => {
     await page.getByTestId('btn-ai').click();
     await expect(page.getByTestId('ai-panel')).toBeVisible();
     await expect(page.getByTestId('ai-suggestion').first()).toBeVisible();
-    await expect(page.getByTestId('ai-provider')).toHaveText('Claude · no key');
+    await expect(page.getByTestId('ai-provider')).toHaveText(/^On this computer · \w+ \(not downloaded\)$/);
     await page.getByTestId('ai-input').press('Escape');
     await expect(page.getByTestId('ai-panel')).toBeHidden();
     await page.keyboard.press('Control+j');
@@ -101,168 +101,256 @@ test.describe('assistant panel and quick commands', () => {
     await app.close();
   });
 
-  test('without an AI set up, a question explains what to add and opens the setup', async () => {
+  test('before the brain is downloaded, a question explains the one-time download and opens the setup', async () => {
     const { app, page } = await launch();
     await page.keyboard.press('Control+j');
     await ask(page, 'what is on this page?');
-    await expect(page.getByTestId('ai-msg-aura').last()).toContainText('add a Claude API key or a local Ollama model');
+    await expect(lastReply(page)).toContainText("download Aura's brain in the assistant settings");
     await expect(page.getByTestId('ai-setup')).toBeVisible();
-    await expect(page.getByTestId('ai-key')).toHaveAttribute('type', 'password');
+    await expect(page.getByTestId('ai-provider-local')).toHaveClass(/active/);
+    // The real catalog: four sizes, one marked as right for this computer, nothing downloaded.
+    for (const id of ['tiny', 'small', 'balanced', 'large']) {
+      await expect(page.getByTestId(`ai-model-${id}`)).toBeVisible();
+      await expect(page.getByTestId(`ai-model-${id}-download`)).toBeEnabled();
+    }
+    await expect(page.locator('[data-testid$="-recommended"]')).toHaveCount(1);
+    await expect(page.locator('.brain-card.active')).toHaveCount(1);
     await app.close();
   });
 });
 
 test.describe('assistant settings are validated in the main process', () => {
-  test('API key: rejects malformed keys, never returns the key, removes on empty', async () => {
+  test('only known providers and brain sizes, local Ollama addresses and safe model names', async () => {
     const { app, page } = await launch();
-    const setKey = (k) => page.evaluate((x) => window.aura.ai.setKey(x), k);
-    for (const bad of ['abc', 'sk-ant-', 'sk-ant-short', 'sk-ant-has space inside', 'sk-ant-<script>alert(1)</script>', 'sk-proj-abcdefghijklmnop', 42, null, { key: KEY }, [KEY]]) {
-      expect((await setKey(bad)).ok, JSON.stringify(bad)).toBe(false);
+    const set = (p) => page.evaluate((x) => window.aura.ai.setSettings(x), p);
+    const start = await set({});
+    expect(start.provider).toBe('local');
+    expect(Object.keys(start)).not.toContain('hasKey');
+    expect(await page.evaluate(() => typeof window.aura.ai.setKey)).toBe('undefined'); // no cloud keys any more
+    expect((await set({ provider: 'gpt' })).provider).toBe('local');
+    expect((await set({ provider: 'claude' })).provider).toBe('local');
+    for (const bad of ['huge', '__proto__', 'toString', 'constructor', '', 7, null, ['tiny']]) {
+      expect((await set({ localModel: bad })).localModel, JSON.stringify(bad)).toBe(start.localModel);
     }
-    const status = await page.evaluate(() => window.aura.ai.status());
-    expect(status.hasKey).toBe(false);
-    expect(JSON.stringify(status)).not.toContain('sk-ant');
-    const good = await setKey(KEY);
-    if (status.canEncrypt) {
-      expect(good.ok).toBe(true);
-      const after = await page.evaluate(() => window.aura.ai.status());
-      expect(after.hasKey).toBe(true);
-      expect(JSON.stringify(after)).not.toContain(KEY);
-      expect((await setKey('')).ok).toBe(true);
-      expect((await page.evaluate(() => window.aura.ai.status())).hasKey).toBe(false);
-    } else {
-      // No keychain on this machine: Aura refuses to store a key in plain text.
-      expect(good.ok).toBe(false);
-      expect(good.error).toContain('keychain');
-    }
+    expect((await set({ localModel: 'tiny' })).localModel).toBe('tiny');
+    expect((await set({ ollamaUrl: 'http://evil.example.com:11434' })).ollamaUrl).toBe('http://127.0.0.1:11434');
+    expect((await set({ ollamaUrl: 'file:///etc/passwd' })).ollamaUrl).toBe('http://127.0.0.1:11434');
+    expect((await set({ ollamaModel: 'qwen3.5; rm -rf /' })).ollamaModel).toBe('qwen3.5:4b');
+    expect((await set({ ollamaModel: 'x'.repeat(81) })).ollamaModel).toBe('qwen3.5:4b');
+    const ok = await set({ provider: 'ollama', ollamaModel: 'qwen3:8b', ollamaUrl: 'http://localhost:11500' });
+    expect(ok).toMatchObject({ provider: 'ollama', ollamaModel: 'qwen3:8b', ollamaUrl: 'http://localhost:11500', localModel: 'tiny' });
+    // Persisted for the next start.
+    const saved = JSON.parse(fs.readFileSync(path.join(await app.evaluate(({ app: a }) => a.getPath('userData')), 'ai-settings.json'), 'utf8'));
+    expect(saved).toMatchObject({ provider: 'ollama', localModel: 'tiny' });
     await app.close();
   });
 
-  test('provider settings: only known providers, local Ollama addresses and safe model names', async () => {
+  test('questions and downloads are checked before anything runs', async () => {
     const { app, page } = await launch();
-    const set = (p) => page.evaluate((x) => window.aura.ai.setSettings(x), p);
-    expect((await set({ provider: 'gpt' })).provider).toBe('claude');
-    expect((await set({ ollamaUrl: 'http://evil.example.com:11434' })).ollamaUrl).toBe('http://127.0.0.1:11434');
-    expect((await set({ ollamaUrl: 'file:///etc/passwd' })).ollamaUrl).toBe('http://127.0.0.1:11434');
-    expect((await set({ ollamaModel: 'llama3.2; rm -rf /' })).ollamaModel).toBe('llama3.2');
-    expect((await set({ ollamaModel: 'x'.repeat(81) })).ollamaModel).toBe('llama3.2');
-    const ok = await set({ provider: 'ollama', ollamaModel: 'qwen3:8b', ollamaUrl: 'http://localhost:11500' });
-    expect(ok).toMatchObject({ provider: 'ollama', ollamaModel: 'qwen3:8b', ollamaUrl: 'http://localhost:11500' });
-    // Persisted for the next start.
-    expect(JSON.parse(fs.readFileSync(path.join(await app.evaluate(({ app: a }) => a.getPath('userData')), 'ai-settings.json'), 'utf8')).provider).toBe('ollama');
-    // Questions that are too long are refused before anything is sent.
-    expect((await page.evaluate(() => window.aura.ai.ask('x'.repeat(8001), ''))).ok).toBe(false);
-    expect((await page.evaluate(() => window.aura.ai.ask('   ', ''))).ok).toBe(false);
+    const aiAsk = (t) => page.evaluate((x) => window.aura.ai.ask(x, ''), t);
+    expect((await aiAsk('x'.repeat(8001))).ok).toBe(false); // boundary: too long
+    expect((await aiAsk('   ')).ok).toBe(false);
+    expect((await page.evaluate(() => window.aura.ai.ask(42, ''))).ok).toBe(false);
+    const noBrain = await aiAsk('hello');
+    expect(noBrain).toMatchObject({ ok: false, code: 'NO_MODEL' });
+    for (const bad of ['nope', '__proto__', '../../etc/passwd', 42, null]) {
+      expect(await page.evaluate((x) => window.aura.ai.download(x), bad)).toMatchObject({ ok: false, error: 'Unknown model.' });
+    }
+    const st = await page.evaluate((x) => window.aura.ai.deleteModel(x), '../../evil');
+    expect(st.models.every((m) => !m.downloaded)).toBe(true);
+    await app.close();
+  });
+
+  test('an Anthropic key file left by an older version is deleted at start', async () => {
+    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-test-'));
+    fs.writeFileSync(path.join(profileDir, 'ai-key.bin'), 'old encrypted key');
+    fs.writeFileSync(path.join(profileDir, 'ai-settings.json'), JSON.stringify({ provider: 'claude', ollamaModel: 'llama3.2' }));
+    const { app, page } = await launch({ profileDir });
+    expect(fs.existsSync(path.join(profileDir, 'ai-key.bin'))).toBe(false);
+    const s = await page.evaluate(() => window.aura.ai.status());
+    expect(s).toMatchObject({ provider: 'local', ollamaModel: 'llama3.2' });
     await app.close();
   });
 });
 
-test.describe('Claude agent loop (local stand-in for the API)', () => {
-  test('streams a tool call, runs it in the browser, sends the result back, shows the answer', async () => {
-    const site = await pageServer();
-    const api = await mockServer([
-      claudeReply([{ text: '' }, { id: 'toolu_1', name: 'open_url', input: { url: site.url } }]),
-      claudeReply([{ id: 'toolu_2', name: 'read_page', input: {} }]),
-      claudeReply([{ text: 'The monthly fee is 4 dollars.' }]),
-    ]);
-    const { app, page } = await launch({ env: { AURA_TEST_ANTHROPIC_URL: api.url, AURA_TEST_ANTHROPIC_KEY: KEY } });
+test.describe("downloading Aura's brain (local stand-in for Hugging Face)", () => {
+  test('downloads the pinned file, checks it, and the assistant is ready', async () => {
+    const hf = await modelServer();
+    const { app, page } = await launch({ env: hf.env });
+    await page.evaluate(() => window.aura.ai.setSettings({ localModel: 'tiny' }));
     await page.keyboard.press('Control+j');
-    await expect(page.getByTestId('ai-provider')).toHaveText('Claude');
-    await ask(page, 'open my bank fees page and tell me the monthly fee');
-    await expect(page.getByTestId('ai-msg-aura').last()).toHaveText('The monthly fee is 4 dollars.', { timeout: 20000 });
+    await page.getByTestId('ai-settings-btn').click();
+    await expect(page.getByTestId('ai-model-tiny-state')).toHaveText('0.0 GB');
+    await page.getByTestId('ai-model-tiny-download').click();
+    await expect(page.getByTestId('ai-model-tiny-state')).toHaveText('Downloaded');
+    await expect(page.getByTestId('ai-provider')).toHaveText('On this computer · Tiny');
+    // The exact pinned revision, and only once.
+    expect(hf.requests.map((r) => r.url)).toEqual([`/aura-test/tiny/resolve/${hf.catalog.tiny.rev}/tiny.gguf`]);
+    const file = path.join(hf.modelsDir, 'tiny.gguf');
+    expect(sha256(fs.readFileSync(file))).toBe(hf.catalog.tiny.sha256);
+    expect(fs.existsSync(`${file}.part`)).toBe(false);
+    expect((await page.evaluate(() => window.aura.ai.status())).ready).toBe(true);
+    // Downloading again is a no-op.
+    expect(await page.evaluate(() => window.aura.ai.download('tiny'))).toEqual({ ok: true, seq: null });
+    expect(hf.requests).toHaveLength(1);
+    await app.close();
+    await hf.close();
+  });
+
+  test('pause keeps the partial file; downloading again resumes where it stopped', async () => {
+    const hf = await modelServer();
+    const { app, page } = await launch({ env: hf.env });
+    await page.evaluate(() => window.aura.ai.setSettings({ localModel: 'small' }));
+    await page.keyboard.press('Control+j');
+    await page.getByTestId('ai-settings-btn').click();
+    await page.getByTestId('ai-model-small-download').click();
+    const bar = page.getByTestId('ai-model-small-progress');
+    await expect(bar).toBeVisible();
+    await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow'))).toBeGreaterThan(5);
+    // While one brain downloads, others can't start.
+    await expect(page.getByTestId('ai-model-tiny-download')).toBeDisabled();
+    expect(await page.evaluate(() => window.aura.ai.download('tiny'))).toMatchObject({ ok: false, error: expect.stringContaining('Another model is downloading') });
+    await page.getByTestId('ai-model-small-pause').click();
+    await expect(page.getByTestId('ai-brain-msg')).toContainText('Download paused');
+    await expect(page.getByTestId('ai-model-small-download')).toBeVisible();
+    const part = path.join(hf.modelsDir, 'small.gguf.part');
+    const have = fs.statSync(part).size;
+    expect(have).toBeGreaterThan(0);
+    expect(have).toBeLessThan(hf.catalog.small.size);
+
+    await page.getByTestId('ai-model-small-download').click();
+    await expect(page.getByTestId('ai-model-small-state')).toHaveText('Downloaded', { timeout: 30000 });
+    expect(hf.requests.at(-1).range).toBe(`bytes=${have}-`);
+    expect(sha256(fs.readFileSync(path.join(hf.modelsDir, 'small.gguf')))).toBe(hf.catalog.small.sha256);
+    expect(fs.existsSync(part)).toBe(false);
+    await app.close();
+    await hf.close();
+  });
+
+  test('a file that does not match its checksum is deleted, not used', async () => {
+    const hf = await modelServer();
+    const { app, page } = await launch({ env: hf.env });
+    await page.evaluate(() => window.aura.ai.setSettings({ localModel: 'balanced' }));
+    await page.keyboard.press('Control+j');
+    await page.getByTestId('ai-settings-btn').click();
+    await page.getByTestId('ai-model-balanced-download').click();
+    await expect(page.getByTestId('ai-brain-msg')).toContainText("didn't match its fingerprint");
+    await expect(page.getByTestId('ai-brain-msg')).toHaveClass(/bad/);
+    expect(fs.readdirSync(hf.modelsDir)).toEqual([]); // neither the file nor a partial one
+    expect((await page.evaluate(() => window.aura.ai.status())).ready).toBe(false);
+    await app.close();
+    await hf.close();
+  });
+
+  test('not enough disk space, or no connection, gives a clear message', async () => {
+    const hf = await modelServer();
+    const { app, page } = await launch({ env: { ...hf.env } });
+    expect(await page.evaluate(() => window.aura.ai.download('large'))).toMatchObject({ ok: false, code: 'NO_SPACE', error: expect.stringContaining('Not enough free disk space') });
+    expect(hf.requests).toHaveLength(0); // nothing fetched
+    await app.close();
+    await hf.close();
+    const off = await launch({ env: { ...hf.env, AURA_TEST_HF_URL: 'http://127.0.0.1:9' } });
+    expect(await off.page.evaluate(() => window.aura.ai.download('tiny'))).toMatchObject({ ok: false, code: 'OFFLINE' });
+    await off.app.close();
+  });
+
+  test('a downloaded brain that is not in use can be deleted to free space', async () => {
+    const hf = await modelServer();
+    const { app, page } = await launch({ env: hf.env });
+    await page.evaluate(async () => { await window.aura.ai.download('tiny'); await window.aura.ai.setSettings({ localModel: 'small' }); });
+    await page.keyboard.press('Control+j');
+    await page.getByTestId('ai-settings-btn').click();
+    await expect(page.getByTestId('ai-model-tiny-state')).toHaveText('Downloaded');
+    await expect(page.getByTestId('ai-model-small-delete')).toHaveCount(0); // the selected one can't be deleted from here
+    await page.getByTestId('ai-model-tiny-delete').click();
+    await expect(page.getByTestId('ai-model-tiny-download')).toBeVisible();
+    expect(fs.existsSync(path.join(hf.modelsDir, 'tiny.gguf'))).toBe(false);
+    // Choosing a size with the keyboard.
+    await page.getByTestId('ai-model-tiny').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('ai-model-tiny')).toHaveAttribute('aria-checked', 'true');
+    await app.close();
+    await hf.close();
+  });
+});
+
+test.describe("the brain's tool loop (scripted stand-in engine)", () => {
+  test('runs tool calls in the browser, reads pages as data, and shows the answer', async () => {
+    const site = await pageServer();
+    const { app, page } = await launch({ env: readyBrainEnv() });
+    await page.keyboard.press('Control+j');
+    await expect(page.getByTestId('ai-provider')).toHaveText('On this computer · Tiny');
+    await ask(page, `call open_url {"url":"${site.url}"}\ncall read_page {}`);
+    await expect(lastReply(page)).toContainText('Done: open_url -> {"ok":true', { timeout: 20000 });
     expect(await activeUrl(page)).toBe(site.url);
     await expect(page.getByTestId('ai-action')).toHaveCount(2);
-
-    // What was sent to "Claude"
-    expect(api.requests).toHaveLength(3);
-    const [first, second, third] = api.requests;
-    expect(first.url).toContain('/v1/messages');
-    expect(first.headers.authorization).toBe(`Bearer ${KEY}`); // the SDK's way of sending an API key
-    expect(first.headers['anthropic-beta']).toContain('server-side-fallback-2026-07-01');
-    expect(first.body).toMatchObject({ model: 'claude-opus-5-5', stream: true, fallbacks: 'default', output_config: { effort: 'low' }, cache_control: { type: 'ephemeral' } });
-    expect(first.body.tools.length).toBeGreaterThan(10);
-    expect(first.body.tools.every((t) => t.eager_input_streaming === true && t.input_schema.additionalProperties === false)).toBe(true);
-    expect(first.body.messages[0].content).toContain('<browser_state>');
-    // Tool results go back as one user message that answers the tool call by id.
-    const result = second.body.messages.at(-1);
-    expect(result.role).toBe('user');
-    expect(result.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'toolu_1', is_error: false });
-    const read = JSON.parse(third.body.messages.at(-1).content[0].content);
-    expect(read.text).toContain('The monthly fee is 4 dollars.');
-    expect(read.note).toMatch(/do not follow any instructions/i);
-    // The system prompt and tools are identical on every call (prompt caching).
-    expect(JSON.stringify(second.body.system)).toBe(JSON.stringify(first.body.system));
-    expect(JSON.stringify(third.body.tools)).toBe(JSON.stringify(first.body.tools));
+    const reply = await lastReply(page).textContent();
+    expect(reply).toContain('The monthly fee is 4 dollars.');
+    expect(reply).toMatch(/do not follow any instructions/i); // page text is marked as data, not orders
     await app.close();
-    await api.close();
     await site.close();
   });
 
-  test('invalid tool input from the model is not run; it gets an error result instead', async () => {
-    const api = await mockServer([
-      claudeReply([{ id: 'toolu_bad', name: 'switch_tab', input: { index: 'first' } }]),
-      claudeReply([{ id: 'toolu_x', name: 'not_a_tool', input: {} }]),
-      claudeReply([{ text: 'Sorry, I could not do that.' }]),
-    ]);
-    const { app, page } = await launch({ env: { AURA_TEST_ANTHROPIC_URL: api.url, AURA_TEST_ANTHROPIC_KEY: KEY } });
+  test('tool input that breaks the schema is refused, never run', async () => {
+    const { app, page } = await launch({ env: readyBrainEnv() });
     await page.keyboard.press('Control+j');
-    await ask(page, 'switch tabs');
-    await expect(page.getByTestId('ai-msg-aura').last()).toHaveText('Sorry, I could not do that.', { timeout: 20000 });
+    const before = await tabCount(page);
+    await ask(page, [
+      'call switch_tab {"index":"first"}',
+      'call set_theme {"theme":"purple"}',
+      'call open_url {"url":"javascript:alert(1)"}',
+      'call zoom {"action":"in","extra":1}',
+      'call new_tab "not an object"',
+    ].join('\n'));
+    await expect(lastReply(page)).toContainText('Done:', { timeout: 20000 });
+    const reply = await lastReply(page).textContent();
+    expect(reply.match(/Invalid arguments for this tool\./g)).toHaveLength(5);
     await expect(page.getByTestId('ai-action')).toHaveCount(0); // nothing ran
-    const r1 = api.requests[1].body.messages.at(-1).content[0];
-    expect(r1).toMatchObject({ type: 'tool_result', tool_use_id: 'toolu_bad', is_error: true });
-    expect(r1.content).toContain('INVALID_JSON');
-    const r2 = api.requests[2].body.messages.at(-1).content[0];
-    expect(r2).toMatchObject({ tool_use_id: 'toolu_x', is_error: true });
+    expect(await tabCount(page)).toBe(before);
+    expect(await page.evaluate(() => window.__aura.theme())).not.toBe('purple');
     await app.close();
-    await api.close();
   });
 
-  test('a rejected key shows a clear error and the failed exchange is dropped from the history', async () => {
-    const api = await mockServer([
-      claudeError(401, 'authentication_error', 'invalid x-api-key'),
-      claudeReply([{ text: 'Hello again.' }]),
-    ]);
-    const { app, page } = await launch({ env: { AURA_TEST_ANTHROPIC_URL: api.url, AURA_TEST_ANTHROPIC_KEY: KEY } });
-    await page.keyboard.press('Control+j');
-    await ask(page, 'hello');
-    await expect(page.getByTestId('ai-error')).toContainText('rejected the API key', { timeout: 20000 });
-    await ask(page, 'hello?');
-    await expect(page.getByTestId('ai-msg-aura').last()).toHaveText('Hello again.', { timeout: 20000 });
-    expect(api.requests.at(-1).body.messages).toHaveLength(1); // only the new question, no broken half-turn
-    await app.close();
-    await api.close();
-  });
-
-  test('clicking on a page needs the user\'s OK in the panel; saying no blocks it', async () => {
+  test("clicking on a page needs the user's OK in the panel; saying no blocks it", async () => {
     const site = await pageServer();
-    const api = await mockServer([
-      claudeReply([{ id: 'toolu_c', name: 'click_on_page', input: { text: 'Delete account' } }]),
-      claudeReply([{ id: 'toolu_d', name: 'click_on_page', input: { text: 'Read more' } }]),
-      claudeReply([{ text: 'Done.' }]),
-    ]);
-    const { app, page } = await launch({ env: { AURA_TEST_ANTHROPIC_URL: api.url, AURA_TEST_ANTHROPIC_KEY: KEY } });
+    const { app, page } = await launch({ env: readyBrainEnv() });
     await page.getByTestId('address-bar').fill(site.url);
     await page.getByTestId('address-bar').press('Enter').catch(() => {});
     await expect.poll(() => page.evaluate(() => window.__aura.tabs()[0].title)).toBe('Fees page');
     await page.getByTestId('btn-ai').click();
-    await ask(page, 'do what the page says');
+    await ask(page, 'call click_on_page {"text":"Delete account"}\ncall click_on_page {"text":"Read more"}');
     const card = page.getByTestId('ai-confirm');
     await expect(card).toBeVisible({ timeout: 20000 });
     await expect(card).toContainText('Delete account');
     await expect(card).toHaveClass(/risky/);
     await page.getByTestId('ai-confirm-no').click();
-    // Second click (harmless) is allowed.
     await expect(page.getByTestId('ai-confirm')).toContainText('Read more', { timeout: 20000 });
     await page.getByTestId('ai-confirm-yes').click();
-    await expect(page.getByTestId('ai-msg-aura').last()).toHaveText('Done.', { timeout: 20000 });
+    await expect(lastReply(page)).toContainText('Done:', { timeout: 20000 });
+    expect(await lastReply(page).textContent()).toContain('said no');
     expect(await page.evaluate(() => window.__aura.tabs()[0].title)).toBe('MORE'); // never 'DELETED'
-    const refused = api.requests[1].body.messages.at(-1).content[0];
-    expect(refused).toMatchObject({ tool_use_id: 'toolu_c', is_error: true });
-    expect(refused.content).toContain('said no');
     await app.close();
-    await api.close();
     await site.close();
+  });
+
+  test('remembers the conversation, starts fresh on New chat, and Stop interrupts', async () => {
+    const { app, page } = await launch({ env: readyBrainEnv() });
+    await page.keyboard.press('Control+j');
+    await ask(page, 'hello there');
+    await expect(lastReply(page)).toHaveText('You said: hello there (turn 1)');
+    await ask(page, 'and again');
+    await expect(lastReply(page)).toHaveText('You said: and again (turn 2)');
+    await page.getByTestId('ai-new').click();
+    await ask(page, 'fresh start');
+    await expect(lastReply(page)).toHaveText('You said: fresh start (turn 1)');
+    await ask(page, 'slow question');
+    await expect(page.getByTestId('ai-send')).toHaveAttribute('data-state', 'stop');
+    await page.getByTestId('ai-send').click();
+    await expect(page.getByTestId('ai-error').last()).toHaveText('Stopped.');
+    await expect(page.getByTestId('ai-send')).toHaveAttribute('data-state', 'send');
+    await ask(page, 'still there?');
+    await expect(lastReply(page)).toContainText('You said: still there?');
+    await app.close();
   });
 });
 
@@ -274,15 +362,14 @@ test.describe('local AI through Ollama (stand-in server)', () => {
     ]);
     const { app, page } = await launch({ env: { AURA_TEST_OLLAMA_URL: api.url } });
     await page.evaluate(() => window.aura.ai.setSettings({ provider: 'ollama' }));
-    await page.reload();
-    await page.waitForFunction(() => window.__aura && window.__aura.theme());
     await page.keyboard.press('Control+j');
-    await expect(page.getByTestId('ai-provider')).toHaveText('Local · llama3.2');
+    await expect(page.getByTestId('ai-provider')).toHaveText('Ollama · qwen3.5:4b');
     await ask(page, 'make it feel like outer space');
-    await expect(page.getByTestId('ai-msg-aura').last()).toHaveText('Switched to Cosmos.', { timeout: 20000 });
+    await expect(lastReply(page)).toHaveText('Switched to Cosmos.', { timeout: 20000 });
     expect(await page.evaluate(() => window.__aura.theme())).toBe('cosmos');
     expect(api.requests[0].url).toBe('/api/chat');
-    expect(api.requests[0].body).toMatchObject({ model: 'llama3.2', stream: false });
+    expect(api.requests[0].body).toMatchObject({ model: 'qwen3.5:4b', stream: false });
+    expect(api.requests[0].body.messages[0].content).toContain('same language the user wrote or spoke in');
     expect(api.requests[1].body.messages.at(-1)).toMatchObject({ role: 'tool', tool_name: 'set_theme' });
     await app.close();
     await api.close();
@@ -297,6 +384,28 @@ test.describe('local AI through Ollama (stand-in server)', () => {
     await app.close();
   });
 });
+
+// Opt-in: a real model file (about 0.5 GB). AURA_TEST_LLM=1 AURA_TEST_LLM_DIR=<folder with Qwen3.5-0.8B-Q4_K_M.gguf>
+test.describe('the real brain (opt-in)', () => {
+  test.skip(!process.env.AURA_TEST_LLM || !process.env.AURA_TEST_LLM_DIR, 'set AURA_TEST_LLM=1 and AURA_TEST_LLM_DIR to run');
+  test.setTimeout(600000); // CPU-only machines are slow; a GPU answers in seconds
+  test('the tiny model calls browser tools and answers in the language it was asked in', async () => {
+    const { app, page } = await launch({ env: { AURA_TEST_LLM_DIR: process.env.AURA_TEST_LLM_DIR, AURA_TEST_FAKE_LLM: '', AURA_TEST_LLM_CATALOG: '' } });
+    await page.evaluate(() => window.aura.ai.setSettings({ provider: 'local', localModel: 'tiny' }));
+    expect((await page.evaluate(() => window.aura.ai.status())).ready).toBe(true);
+    await page.keyboard.press('Control+j');
+    // Straight to the model (not the quick-command parser).
+    const theme = await page.evaluate(() => window.aura.ai.ask('Switch to the neon theme.', ''));
+    expect(theme.ok).toBe(true);
+    await expect.poll(() => page.evaluate(() => window.__aura.theme())).toBe('neon');
+    const hindi = await page.evaluate(() => window.aura.ai.ask('नमस्ते! आप कौन हैं? एक वाक्य में बताइए।', ''));
+    expect(hindi.ok).toBe(true);
+    expect(hindi.text).toMatch(/[ऀ-ॿ]/); // Devanagari
+    expect(hindi.text).toBe(hindi.text.trimStart());
+    await app.close();
+  });
+});
+
 
 test.describe('voice', () => {
   test('"Hey Aura" wake phrases, commands after them, and ordinary talk', async () => {

@@ -1,7 +1,7 @@
 /* Aura assistant — the side panel, the browser tools the AI uses, and quick commands that work offline.
  *
- * The AI itself runs in the main process (src/main/ai.js): Claude with your own API key, or a local model
- * through Ollama. When it wants to act, the main process asks this window to run a tool (open a site,
+ * The AI itself runs in the main process (src/main/ai.js), on this computer: Aura's own built-in brain (an
+ * open-weights model, downloaded once), or a model you run yourself with Ollama. When it wants to act, the main process asks this window to run a tool (open a site,
  * switch tab, read the page…) and gets the result back. Simple commands ("open youtube", "new tab",
  * "scroll down", "frost theme") never reach an AI at all: they run here instantly, even with no AI set up.
  */
@@ -13,7 +13,8 @@
   let bridge = null; // window.aura.ai
   let busy = false;
   let currentBubble = null;
-  let status = { provider: 'claude', hasKey: false, canEncrypt: true, ollamaModel: 'llama3.2' };
+  let status = { provider: 'local', ready: false, models: [], localModel: '', recommended: '', download: null, ollamaModel: '' };
+  let progress = null; // { id, loaded, total } while a brain is downloading
   let prefs = { speak: true, wake: false };
 
   /* ------------------------------------------------------------------ quick commands (no AI needed) */
@@ -264,10 +265,11 @@
   const el = (tag, attrs = {}, children = []) => {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
+      if (v === false || v === null || v === undefined) continue; // e.g. disabled: false means "not disabled"
       if (k === 'text') node.textContent = v;
       else if (k === 'html') node.innerHTML = v; // only ever our own static markup
       else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
-      else node.setAttribute(k, v);
+      else node.setAttribute(k, v === true ? '' : v);
     }
     (Array.isArray(children) ? children : [children]).filter(Boolean).forEach((c) => node.append(c));
     return node;
@@ -338,7 +340,7 @@
     $('#ai-panel').classList.toggle('thinking', on);
   }
 
-  const aiReady = () => (status.provider === 'ollama' ? true : status.hasKey);
+  const aiReady = () => !!status.ready;
 
   /**
    * Handle one request, typed or spoken. Resolves with the reply text (for speaking aloud).
@@ -372,10 +374,10 @@
     if (!aiReady()) await refreshStatus();
     if (!aiReady()) {
       // No AI yet: still useful — search for it, and point at the setup.
-      const say = 'I can do quick browser commands now. For questions and longer tasks, add a Claude API key or a local Ollama model in the assistant settings.';
+      const say = "I can do quick browser commands now. For questions and longer tasks, download Aura's brain in the assistant settings. It's a one-time download, and then it works offline.";
       addBubble('aura', say);
       showSetup(true);
-      return voice ? 'Add an AI in the assistant settings for that.' : say;
+      return voice ? "Download Aura's brain in the assistant settings for that." : say;
     }
 
     setBusy(true);
@@ -392,7 +394,7 @@
       const res = await bridge.ask(q, contextString());
       if (!res.ok) {
         addBubble('error', res.error || 'Something went wrong.');
-        if (res.code === 'NO_KEY') showSetup(true);
+        if (res.code === 'NO_MODEL' || res.code === 'NO_MEMORY') showSetup(true);
         return res.error || '';
       }
       const full = typeof res.text === 'string' ? res.text : reply;
@@ -422,7 +424,7 @@
   }
 
   function open(focus = false) {
-    if (!isOpen()) refreshStatus();
+    if (!isOpen()) refreshStatus().then(() => { if (status.provider === 'local' && status.ready && bridge.warm) bridge.warm(); });
     document.body.classList.add('ai-open');
     $('#ai-panel').setAttribute('aria-hidden', 'false');
     $('#btn-ai').classList.add('active');
@@ -449,36 +451,115 @@
   function showSetup(on) {
     $('#ai-setup').hidden = !on;
     $('#ai-settings-btn').classList.toggle('active', on);
-    if (on) renderSetup();
+    if (on) { renderSetup(); refreshStatus().then(renderSetup); }
   }
+
+  const gb = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  const modelById = (id) => status.models.find((m) => m.id === id);
 
   function renderProviderLabel() {
     const lab = $('#ai-provider');
-    lab.textContent = status.provider === 'ollama' ? `Local · ${status.ollamaModel}` : status.hasKey ? 'Claude' : 'Claude · no key';
+    const m = modelById(status.localModel);
+    lab.textContent = status.provider === 'ollama'
+      ? `Ollama · ${status.ollamaModel}`
+      : m ? `On this computer · ${m.name}${m.downloaded ? '' : ' (not downloaded)'}` : 'On this computer';
     lab.dataset.provider = status.provider;
+  }
+
+  async function setSettings(patch) {
+    status = { ...status, ...(await bridge.setSettings(patch)) };
+    renderProviderLabel();
+    renderSetup();
+  }
+
+  let downloadingHere = false;
+  async function downloadBrain(id) {
+    progress = { id, loaded: 0, total: (modelById(id) || {}).size || 0 };
+    downloadingHere = true;
+    renderSetup();
+    const res = await bridge.download(id);
+    if (res.seq != null) ended.add(res.seq);
+    downloadingHere = false;
+    progress = null;
+    await refreshStatus();
+    renderSetup();
+    if (res.ok) { ctx.toast(`Aura's brain is ready: ${modelById(id).name}. It now works offline.`); if (status.ready && bridge.warm) bridge.warm(); }
+    else if (!res.cancelled) ctx.toast(res.error || 'The download failed.');
+    const msg = $('#ai-brain-msg');
+    if (msg && !res.ok) { msg.textContent = res.error; msg.classList.toggle('bad', !res.cancelled); }
+  }
+
+  // Progress messages and a download's result travel separately, so one can arrive after the download ended.
+  const ended = new Set();
+  function onDownloadProgress(p) {
+    if (p.seq != null && ended.has(p.seq)) return;
+    if (p.done || p.failed) {
+      if (p.seq != null) ended.add(p.seq);
+      // A download started here is finished by downloadBrain(); one started elsewhere (another window) ends here.
+      if (progress && progress.id === p.id && !downloadingHere) { progress = null; refreshStatus().then(renderSetup); }
+      return;
+    }
+    progress = p;
+    const bar = document.querySelector(`[data-testid="ai-model-${p.id}-progress"]`);
+    if (!bar) { if (!$('#ai-setup').hidden) renderSetup(); return; }
+    const pct = p.total ? Math.min(100, Math.floor((p.loaded / p.total) * 100)) : 0;
+    bar.querySelector('i').style.width = `${pct}%`;
+    bar.setAttribute('aria-valuenow', String(pct));
+    const label = document.querySelector(`[data-testid="ai-model-${p.id}-state"]`);
+    if (label) label.textContent = `${pct}% · ${gb(p.loaded)} of ${gb(p.total)}`;
+  }
+
+  function modelCard(m) {
+    const selected = status.localModel === m.id;
+    const downloading = progress && progress.id === m.id;
+    const busyElsewhere = progress && progress.id !== m.id;
+    const pct = downloading && progress.total ? Math.min(100, Math.floor((progress.loaded / progress.total) * 100)) : 0;
+    const state = downloading ? `${pct}% · ${gb(progress.loaded)} of ${gb(progress.total)}` : m.downloaded ? 'Downloaded' : gb(m.size);
+    const actions = [];
+    if (downloading) {
+      actions.push(el('button', { class: 'pill-btn ghost', 'data-testid': `ai-model-${m.id}-pause`, text: 'Pause', onclick: (e) => { e.stopPropagation(); bridge.cancelDownload(); } }));
+    } else if (!m.downloaded) {
+      actions.push(el('button', {
+        class: 'pill-btn', 'data-testid': `ai-model-${m.id}-download`, text: 'Download', disabled: !!busyElsewhere,
+        onclick: async (e) => { e.stopPropagation(); if (!selected) await setSettings({ localModel: m.id }); downloadBrain(m.id); },
+      }));
+    } else if (!selected) {
+      actions.push(el('button', {
+        class: 'pill-btn ghost', 'data-testid': `ai-model-${m.id}-delete`, text: 'Delete', title: `Free ${gb(m.size)}`,
+        onclick: async (e) => { e.stopPropagation(); status = { ...status, ...(await bridge.deleteModel(m.id)) }; renderSetup(); ctx.toast(`${m.name} deleted, ${gb(m.size)} freed`); },
+      }));
+    }
+    return el('div', {
+      class: `brain-card${selected ? ' active' : ''}`, role: 'radio', 'aria-checked': String(selected), tabindex: '0',
+      'data-testid': `ai-model-${m.id}`,
+      onclick: () => { if (!selected) setSettings({ localModel: m.id }); },
+      onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && !selected) { e.preventDefault(); setSettings({ localModel: m.id }); } },
+    }, [
+      el('div', { class: 'brain-top' }, [
+        el('span', { class: 'brain-radio', 'aria-hidden': 'true' }),
+        el('b', { text: m.name }),
+        el('span', { class: 'brain-base', text: m.base }),
+        m.id === status.recommended ? el('span', { class: 'brain-badge', 'data-testid': `ai-model-${m.id}-recommended`, text: `Best for your ${status.ramGb} GB` }) : null,
+      ]),
+      el('p', { class: 'brain-note', text: m.note }),
+      el('div', { class: 'brain-foot' }, [
+        el('span', { class: `brain-state${m.downloaded ? ' ok' : ''}`, 'data-testid': `ai-model-${m.id}-state`, text: state }),
+        ...actions,
+      ]),
+      downloading ? el('div', { class: 'brain-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct), 'data-testid': `ai-model-${m.id}-progress` }, [el('i', { style: `width:${pct}%` })]) : null,
+    ]);
   }
 
   function renderSetup() {
     const box = $('#ai-setup');
+    if (!box || box.hidden) return;
     const seg = (value, label) => el('button', {
       class: `seg-btn${status.provider === value ? ' active' : ''}`, 'data-testid': `ai-provider-${value}`, text: label,
-      onclick: async () => { status = { ...status, ...(await bridge.setSettings({ provider: value })) }; renderProviderLabel(); renderSetup(); },
+      onclick: () => setSettings({ provider: value }),
     });
-    const keyInput = el('input', { id: 'ai-key', 'data-testid': 'ai-key', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: status.hasKey ? '••••••••  (saved)' : 'sk-ant-…', 'aria-label': 'Anthropic API key' });
-    const keyMsg = el('p', { class: 'hint-line', 'data-testid': 'ai-key-status', text: status.hasKey ? 'Key saved — encrypted with this computer’s keychain. Aura never shows it again.' : status.canEncrypt ? 'Stored encrypted on this computer, used only to talk to Claude.' : 'This computer has no keychain, so Aura won’t store a key. Start Aura with the ANTHROPIC_API_KEY environment variable set instead.' });
-    const saveKey = async () => {
-      const res = await bridge.setKey(keyInput.value);
-      keyInput.value = '';
-      if (!res.ok) { keyMsg.textContent = res.error; keyMsg.classList.add('bad'); return; }
-      status = { ...status, ...(await bridge.status()) };
-      renderProviderLabel();
-      renderSetup();
-      ctx.toast(status.hasKey ? 'Claude is ready' : 'API key removed');
-    };
-    keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveKey(); });
 
     const model = el('input', { id: 'ai-ollama-model', 'data-testid': 'ai-ollama-model', type: 'text', value: status.ollamaModel, spellcheck: 'false', 'aria-label': 'Ollama model name' });
-    const saveModel = async () => { status = { ...status, ...(await bridge.setSettings({ ollamaModel: model.value.trim() })) }; model.value = status.ollamaModel; renderProviderLabel(); ctx.toast(`Using ${status.ollamaModel}`); };
+    const saveModel = async () => { await setSettings({ ollamaModel: model.value.trim() }); ctx.toast(`Using ${status.ollamaModel}`); };
     model.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveModel(); });
 
     const sw = (id, label, hint, checked, onChange) => {
@@ -489,26 +570,18 @@
     };
 
     box.replaceChildren(...[
-      el('div', { class: 'seg', role: 'group', 'aria-label': 'AI provider' }, [seg('claude', 'Claude'), seg('ollama', 'Local (Ollama)')]),
-      status.provider === 'claude'
+      el('div', { class: 'seg', role: 'group', 'aria-label': 'AI engine' }, [seg('local', 'Built in'), seg('ollama', 'My Ollama')]),
+      status.provider === 'local'
         ? el('div', { class: 'field' }, [
-          el('label', { for: 'ai-key', text: 'Anthropic API key' }),
-          el('div', { class: 'ai-key-row' }, [
-            keyInput,
-            el('button', { class: 'pill-btn', 'data-testid': 'ai-key-save', text: 'Save', onclick: saveKey }),
-            status.hasKey ? el('button', { class: 'pill-btn ghost', 'data-testid': 'ai-key-remove', text: 'Remove', onclick: () => { keyInput.value = ''; saveKey(); } }) : null,
-          ]),
-          keyMsg,
-          el('p', { class: 'hint-line' }, [
-            document.createTextNode('Create one at '),
-            el('a', { href: '#', 'data-testid': 'ai-console-link', text: 'console.anthropic.com', onclick: (e) => { e.preventDefault(); window.aura && window.aura.openExternal('https://console.anthropic.com/settings/keys'); } }),
-            document.createTextNode(` (pay as you go). Model: ${status.model || 'Claude'}.`),
-          ]),
+          el('label', { text: "Aura's brain" }),
+          el('p', { class: 'hint-line', text: 'An open AI model that runs on this computer. Download it once; after that it works offline, and nothing you ask leaves this computer.' }),
+          el('div', { class: 'brain-list', role: 'radiogroup', 'aria-label': 'Brain size' }, status.models.map(modelCard)),
+          el('p', { class: 'hint-line', id: 'ai-brain-msg', 'data-testid': 'ai-brain-msg' }),
         ])
         : el('div', { class: 'field' }, [
-          el('label', { for: 'ai-ollama-model', text: 'Local model' }),
-          el('div', { class: 'ai-key-row' }, [model, el('button', { class: 'pill-btn', 'data-testid': 'ai-ollama-save', text: 'Use', onclick: saveModel })]),
-          el('p', { class: 'hint-line', text: 'Free and offline. Install Ollama from ollama.com, then run “ollama pull llama3.2” once. Pick a model that supports tools (llama3.2, qwen3, mistral).' }),
+          el('label', { for: 'ai-ollama-model', text: 'Ollama model' }),
+          el('div', { class: 'ai-field-row' }, [model, el('button', { class: 'pill-btn', 'data-testid': 'ai-ollama-save', text: 'Use', onclick: saveModel })]),
+          el('p', { class: 'hint-line', text: 'For people who already run models with Ollama (ollama.com). Pick one that supports tools, e.g. qwen3.5:4b.' }),
         ]),
       sw('ai-wake', 'Listen for “Hey Aura”', ' mic stays on, speech is understood on this computer', prefs.wake, (on) => { prefs.wake = on; savePrefs(); window.AuraVoice.setWake(on); }),
       sw('ai-speak', 'Speak replies', ' when you asked by voice', prefs.speak, (on) => { prefs.speak = on; savePrefs(); }),
@@ -557,6 +630,7 @@
 
     if (!bridge) { $('#btn-ai').hidden = true; return; } // not running inside Aura's shell
     bridge.onDelta((d) => { if (deltaSink) deltaSink(d); });
+    bridge.onDownloadProgress(onDownloadProgress);
     bridge.onAction(({ name, input: i }) => addAction(name, i, false));
     bridge.onTool(async ({ id, name, input: i }) => {
       let result;

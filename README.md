@@ -121,19 +121,28 @@ find text, click a link or button, bookmark, zoom, and change the theme or layou
 
 ![Aura assistant](docs/screenshots/assistant.png)
 
-**Two brains — pick one in the assistant's settings (the sliders icon):**
+**Aura's own brain.** The assistant runs an open AI model **inside Aura, on your computer**: no account, no
+API key and no AI company in the loop. Open the assistant's settings (the sliders icon), pick a size and press
+*Download* once; after that it works offline. Aura suggests the size that suits your computer's memory:
 
-| | Claude (recommended) | Local (Ollama) |
-|---|---|---|
-| What | Anthropic's Claude Opus 5.5 | any tool-capable model on your computer (llama3.2, qwen3, mistral…) |
-| Cost | pay-as-you-go API use on your own key | free |
-| Works offline | no | yes |
-| Setup | create an API key at [console.anthropic.com](https://console.anthropic.com/settings/keys) and paste it into the panel | install [Ollama](https://ollama.com), run `ollama pull llama3.2` once |
+| Size | Model | Download | Good for |
+|---|---|---|---|
+| Tiny | Qwen 3.5 0.8B | 0.5 GB | browser commands on any computer; weak at questions |
+| Small | Qwen 3.5 2B | 1.2 GB | everyday questions, 8 GB computers |
+| Balanced | Qwen 3.5 4B | 2.6 GB | the best mix for most computers (16 GB) |
+| Large | Qwen 3.5 9B | 5.3 GB | the smartest; 32 GB computers |
 
-The API key is encrypted with your system keychain (macOS Keychain, Windows DPAPI, Linux secret service) and
-never shown again. On a Linux machine without a keychain Aura refuses to store it; start Aura with the
-`ANTHROPIC_API_KEY` environment variable instead. Claude requests use Anthropic's server-side fallback, so a
-request Claude Opus 5.5 declines is retried on a fallback model.
+The models are [Qwen 3.5](https://huggingface.co/Qwen) (Apache 2.0, multilingual), run by
+[llama.cpp](https://github.com/ggml-org/llama.cpp) through [node-llama-cpp](https://node-llama-cpp.withcat.ai):
+on Apple silicon's GPU (Metal), on Windows and Linux GPUs through Vulkan, and on the CPU otherwise. Each file is
+pinned to an exact revision, size and SHA-256, so a changed or damaged download is deleted instead of used.
+Downloads can be paused and resume where they stopped, and a size you don't use can be deleted to free space.
+Aura answers in the language you write or speak in.
+
+![Choosing Aura's brain](docs/screenshots/assistant-brain.png)
+
+Already run [Ollama](https://ollama.com)? Choose *My Ollama* in the same settings to use one of your models
+instead (`ollama pull qwen3.5:4b` gives the same brain as *Balanced*).
 
 **No AI set up?** Simple commands still work instantly and offline: *open YouTube*, *search for…*, *new tab*,
 *close this tab*, *tab 3*, *go back*, *scroll down*, *zoom in*, *bookmark this*, *snowy theme*, *zen mode*,
@@ -265,20 +274,26 @@ The suite drives the real Electron app with Playwright: 60 checks (one, real voi
   themes, hiding each section, the layout surviving a restart, Reset, and refusing bad input: unknown widgets
   and looks, non-hex colours, a `__proto__` id, and a damaged saved layout.
 - **Assistant:** the panel and shortcuts; offline quick commands (what they understand, and what they must leave
-  to the AI); API-key and settings validation in the main process (malformed keys, non-string input, non-local
-  Ollama addresses, unsafe model names, over-long questions); the full Claude tool loop against a local
-  stand-in for the API (streamed tool calls, results sent back by id, request settings, caching-stable prompt);
-  invalid tool input never being run; a rejected key; the click confirmation, including a page that tries to
-  talk the AI into deleting an account; the Ollama loop; the wake-word logic; only Aura's window getting the
-  microphone; the `aura-res://` resource scheme refusing anything off its allow-list; and a new tab opened from
-  the assistant leaving your cursor in the assistant.
+  to the AI); settings validation in the main process (unknown providers and brain sizes, `__proto__`, non-local
+  Ollama addresses, unsafe model names, over-long and blank questions, asking before the brain is downloaded);
+  an old Anthropic key file being deleted; downloading the brain from a local stand-in for Hugging Face (the
+  pinned revision, the checksum, pause and resume with a Range request, a tampered file deleted, no disk space,
+  no connection, one download at a time, deleting a size); the tool loop through a scripted stand-in engine
+  (tools run in the browser, page text marked as data, schema-breaking input such as unknown fields and
+  `javascript:` addresses never run, memory across questions, New chat, Stop); the click confirmation, including
+  a page that tries to talk the AI into deleting an account; the Ollama loop; the wake-word logic; only Aura's
+  window getting the microphone; the `aura-res://` resource scheme refusing anything off its allow-list; and a
+  new tab opened from the assistant leaving your cursor in the assistant.
 - **Setup check:** `npm start`'s pre-flight check passes on a full install, names each missing package, and
   rejects a Node.js one patch below the minimum.
+- **Real brain (opt-in):** `AURA_TEST_LLM=1 AURA_TEST_LLM_DIR=<folder with Qwen3.5-0.8B-Q4_K_M.gguf>` runs the
+  Tiny model: it must switch the theme with a tool call and answer a Hindi question in Hindi.
 - **Real voice (opt-in):** `AURA_TEST_WHISPER=1` runs local Whisper end to end: synthesized speech
   ([espeak-ng](https://github.com/espeak-ng/espeak-ng)) played into a fake microphone must open a tab, while
   clicks, noise, *“Hey, open the window”* and other talk must not wake Aura. It downloads the speech model once.
 
-The weather and AI tests use local stand-ins (Open-Meteo, the Claude API, Ollama), so the suite runs offline.
+The weather and AI tests use local stand-ins (Open-Meteo, Hugging Face downloads, the AI engine, Ollama), so the
+suite runs offline.
 
 ```bash
 npm test
@@ -292,10 +307,9 @@ On a headless Linux box, wrap it in a virtual display: `xvfb-run -a npm test`.
 Aura has no Aura account, cloud sync, analytics or telemetry. History, bookmarks, tasks, stats and the email
 addresses you add as profiles are stored only on your computer. Sign-in happens on each provider's own page. The only service the interface itself contacts is Open-Meteo, and only after you enter a city.
 
-The assistant contacts the AI you chose only when you ask it something that isn't a simple command: Claude
-gets your question, the active tab's title and address, and — when it reads a page for you — that page's
-text. With Ollama nothing leaves your computer. Voice is transcribed locally; the one download is the speech
-model from Hugging Face. Conversations aren't saved.
+The assistant's AI runs on your computer, so your questions, your tabs and the pages it reads for you never
+leave it. The only downloads are the model files themselves (once, from Hugging Face). Voice is transcribed
+locally too. Conversations aren't saved.
 
 ## How it's built
 
@@ -312,7 +326,8 @@ src/renderer/sound.js   live Web Audio soundscapes, one per effect
 src/renderer/palette.js the Ctrl+K command palette
 src/renderer/autofill.js  email autofill: detects email boxes, asks in a bar, remembers per-site choices
 src/renderer/app.js     tabs, navigation, omnibox, bookmarks, settings, accounts pane, theme switching
-src/main/ai.js          the assistant's brain: Claude (official SDK) or Ollama, tool definitions + validation, encrypted key
+src/main/brain.js       Aura's own AI: the model catalog, checked + resumable downloads, llama.cpp sessions
+src/main/ai.js          the assistant: tool definitions + validation, the built-in brain or Ollama, settings
 src/main/resources.js   aura-res:// — serves the speech runtime and caches the Whisper model on disk
 src/renderer/assistant.js the side panel, the browser tools the AI uses, offline quick commands
 src/renderer/voice.js   mic capture, voice-activity detection, "Hey Aura", spoken replies

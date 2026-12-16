@@ -1472,8 +1472,8 @@ body.ai-open #ai-panel { transform: none; visibility: visible; transition: trans
 .ai-setup { padding: 12px 14px 4px; border-bottom: 1px solid var(--border); max-height: 52%; overflow-y: auto; }
 .ai-setup[hidden] { display: none; }
 .ai-setup .seg { margin-bottom: 4px; }
-.ai-key-row { display: flex; gap: 6px; align-items: center; }
-.ai-key-row input {
+.ai-field-row { display: flex; gap: 6px; align-items: center; }
+.ai-field-row input {
   flex: 1;
   min-width: 0;
   height: 34px;
@@ -1484,7 +1484,7 @@ body.ai-open #ai-panel { transform: none; visibility: visible; transition: trans
   color: var(--text);
   font: inherit;
 }
-.ai-key-row .pill-btn { height: 34px; padding: 0 14px; }
+.ai-field-row .pill-btn { height: 34px; padding: 0 14px; }
 .ai-setup a { color: var(--accent); }
 .hint-line.bad { color: #ff8a8a; }
 
@@ -1823,3 +1823,37 @@ body.home-editing #newtab {
 @media (prefers-reduced-motion: reduce) {
   body.home-editing #newtab, .nt-customize, .look-tile, .hw-item { transition: none; }
 }
+
+/* ------------------------------------------------------------------ Aura's brain picker */
+.brain-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.brain-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color var(--fast) ease, background var(--fast) ease;
+}
+.brain-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.brain-card.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--field)); }
+.brain-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.brain-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.brain-top b { font-weight: 600; font-size: 13px; }
+.brain-radio { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--dim); flex: none; }
+.brain-card.active .brain-radio { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 3px, transparent 3.5px); }
+.brain-base { color: var(--dim); font-size: 11.5px; }
+.brain-badge { margin-left: auto; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600; color: var(--on-accent); background: var(--accent); }
+.brain-note { margin: 0 0 0 22px; color: var(--dim); font-size: 12px; line-height: 1.4; }
+.brain-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-left: 22px; min-height: 30px; }
+.brain-state { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.brain-state.ok { color: var(--text); }
+.brain-state.ok::before { content: '✓ '; color: var(--accent); font-weight: 700; }
+.brain-foot .pill-btn { height: 28px; padding: 0 14px; font-size: 12px; }
+.brain-foot .pill-btn[disabled] { opacity: 0.4; pointer-events: none; }
+.brain-bar { height: 4px; margin: 4px 0 0 22px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.brain-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--accent); box-shadow: 0 0 10px var(--glow); transition: width 240ms ease; }

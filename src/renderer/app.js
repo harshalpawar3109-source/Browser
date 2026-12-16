@@ -1290,7 +1290,7 @@
     action('Add an account', 'Google, Microsoft, any email', () => { openDrawer('accounts'); }, 'sign in login gmail outlook profile');
     action('Settings', '', () => openDrawer('settings'), 'preferences options');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
-    action('Ask Aura', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat claude help summarise question', 7);
+    action('Ask Aura', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
     action('Talk to Aura', 'Ctrl Shift Space', () => Voice.talk(), 'voice speak microphone mic hey aura', 6);
     tabs.forEach((t) => items.push({ kind: 'Tab', title: t.title, hint: t.url === NEWTAB ? '' : hostOf(t.url), run: () => activateTab(t.id), weight: t.url === NEWTAB ? 1 : 10, keywords: t.url }));
     Themes.list.forEach((t) => items.push({ kind: 'Theme', title: t.name, hint: t.mood, run: () => chooseTheme(t.id, null), weight: 2, keywords: 'theme' }));

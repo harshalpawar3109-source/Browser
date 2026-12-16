@@ -38,7 +38,15 @@
       "!**/node_modules/@huggingface/transformers/dist/*.map",
       "!**/node_modules/@huggingface/transformers/dist/transformers.{js,web.js,web.min.js}",
       "!**/node_modules/@huggingface/transformers/dist/transformers.node.*",
-      "!**/node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs"
+      "!**/node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.mjs",
+      "!**/node_modules/@node-llama-cpp/*-cuda/**",
+      "!**/node_modules/@node-llama-cpp/*-cuda-ext/**",
+      "!**/node_modules/@node-llama-cpp/linux-arm64/**",
+      "!**/node_modules/@node-llama-cpp/linux-armv7l/**",
+      "!**/node_modules/@node-llama-cpp/linux-riscv64/**",
+      "!**/node_modules/node-llama-cpp/llama/gitRelease.bundle",
+      "!**/node_modules/node-llama-cpp/llama/xpack/**",
+      "!**/node_modules/node-llama-cpp/templates/**"
     ],
     "directories": {
       "output": "dist"
@@ -107,10 +115,13 @@
     ],
     "portable": {
       "artifactName": "Aura-${version}-win-portable.${ext}"
-    }
+    },
+    "asarUnpack": [
+      "**/node_modules/node-llama-cpp/**",
+      "**/node_modules/@node-llama-cpp/**"
+    ]
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.21.0",
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/dm-serif-display": "^5.3.1",
     "@fontsource/fraunces": "^5.3.2",
@@ -122,6 +133,7 @@
     "@fontsource/space-grotesk": "^5.3.1",
     "@fontsource/syne": "^5.3.1",
     "@huggingface/transformers": "4.3.2",
+    "node-llama-cpp": "3.22.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
