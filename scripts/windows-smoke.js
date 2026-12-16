@@ -96,7 +96,7 @@ async function main() {
   const engine = path.join(installDir, 'resources', 'app.asar.unpacked', 'node_modules', '@node-llama-cpp');
   const engines = exists(engine) ? fs.readdirSync(engine) : [];
   check('AI engine for Windows is installed', engines.includes('win-x64'), engines.join(', '));
-  check('No unused CUDA engine (keeps the download small)', !engines.some((e) => e.includes('cuda')));
+  check('No unused engines: CUDA or ARM (keeps the download small)', !engines.some((e) => e.includes('cuda') || e.includes('arm64')));
 
   const client = 'HKCU\\Software\\Clients\\StartMenuInternet\\Aura';
   check('Listed as a browser in Default apps', reg('HKCU\\Software\\RegisteredApplications', 'Aura') === 'Software\\Clients\\StartMenuInternet\\Aura\\Capabilities');
