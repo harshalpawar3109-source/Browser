@@ -1,4 +1,5 @@
 node_modules/
 dist/
+dist-win/
 test-results/
 playwright-report/
