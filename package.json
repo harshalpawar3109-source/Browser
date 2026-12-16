@@ -66,7 +66,8 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "executableName": "Aura"
     },
     "mac": {
       "target": [
@@ -85,7 +86,16 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Aura listens for “Hey Aura” and voice commands. Speech is turned into text on this Mac and is never recorded."
+        "NSMicrophoneUsageDescription": "Aura listens for “Hey Aura” and voice commands. Speech is turned into text on this Mac and is never recorded.",
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLName": "Web site URL",
+            "CFBundleURLSchemes": [
+              "http",
+              "https"
+            ]
+          }
+        ]
       }
     },
     "linux": {
@@ -98,11 +108,26 @@
         }
       ],
       "icon": "build/icon.png",
-      "category": "Network"
+      "category": "Network",
+      "mimeTypes": [
+        "x-scheme-handler/http",
+        "x-scheme-handler/https"
+      ]
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "license": "LICENSE",
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Aura",
+      "uninstallDisplayName": "Aura",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh",
+      "artifactName": "Aura-Setup-${version}.${ext}"
     },
     "artifactName": "Aura-${version}-${os}-${arch}.${ext}",
     "publish": [
@@ -114,12 +139,13 @@
       }
     ],
     "portable": {
-      "artifactName": "Aura-${version}-win-portable.${ext}"
+      "artifactName": "Aura-${version}-portable.${ext}"
     },
     "asarUnpack": [
       "**/node_modules/node-llama-cpp/**",
       "**/node_modules/@node-llama-cpp/**"
-    ]
+    ],
+    "copyright": "Copyright © 2026 Harshal Pawar"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",

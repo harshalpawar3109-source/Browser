@@ -1,0 +1,58 @@
+name: Windows installer
+
+# Builds Aura's Windows setup exe and portable exe on a real Windows machine, then installs, runs and uninstalls
+# them (scripts/windows-smoke.js). The two .exe files are attached to the run as "Aura-Windows" (kept 30 days).
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Build the setup exe and the portable exe
+        run: npx electron-builder --win --publish never
+        env:
+          # No paid code-signing certificate: the files are unsigned (Windows SmartScreen asks once).
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Attach the installers to this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aura-Windows
+          path: |
+            dist/Aura-Setup-*.exe
+            dist/Aura-*-portable.exe
+          retention-days: 30
+          compression-level: 0
+
+      # The Tiny brain (0.5 GB), pinned like in the app, to prove the AI runs from the installed app on Windows.
+      - name: Cache the test brain
+        uses: actions/cache@v4
+        with:
+          path: test-brain
+          key: qwen3.5-0.8b-q4km-bd258782
+      - name: Download the test brain
+        shell: bash
+        run: |
+          mkdir -p test-brain
+          f=test-brain/Qwen3.5-0.8B-Q4_K_M.gguf
+          [ -f "$f" ] || curl -L --fail --retry 3 -o "$f" https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf
+          echo "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517  $f" | sha256sum -c
+
+      - name: Install, run and uninstall (silent)
+        run: node scripts/windows-smoke.js
+        env:
+          AURA_TEST_LLM_DIR: ${{ github.workspace }}\test-brain

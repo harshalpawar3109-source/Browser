@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const { app, BrowserWindow, ipcMain, session, shell, systemPreferences } = require('electron');
 const { registerResourceScheme, serveResources } = require('./resources');
@@ -8,7 +9,45 @@ const { registerAiIpc } = require('./ai');
 // Allow isolated profiles (used by the automated tests, handy for a "guest" profile too).
 if (process.env.AURA_USER_DATA) {
   app.setPath('userData', process.env.AURA_USER_DATA);
+} else if (process.env.PORTABLE_EXECUTABLE_DIR) {
+  // The portable Windows app keeps everything (history, settings, the AI brain) in a folder beside the .exe.
+  app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'Aura Data'));
 }
+
+const APP_ID = 'dev.harshal.aura';
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID); // taskbar grouping + Start menu pinning
+
+/* Opening links from other apps (when Aura is the default browser, or a link is dropped on its icon).
+ * Windows and Linux pass the address on the command line; macOS sends 'open-url'. Only web addresses open. */
+let pendingLinks = [];
+const linkFrom = (argv) => argv.slice(1).find((a) => /^https?:\/\/\S+$/i.test(a)) || null;
+
+// One Aura at a time per profile folder: a second launch hands its link to the running one and quits.
+const primary = app.requestSingleInstanceLock();
+if (!primary) {
+  app.quit();
+} else {
+  app.on('second-instance', (_e, argv) => {
+    const url = linkFrom(argv);
+    const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+    if (!win) {
+      if (app.isReady()) createWindow({ url });
+      else if (url) pendingLinks.push(url); // still starting up: opened with the first window
+      return;
+    }
+    if (win.isMinimized()) win.restore();
+    win.focus();
+    if (url) win.webContents.send('browser:open-tab', url);
+    else createWindow(); // launching Aura again opens a new window, as browsers do
+  });
+}
+
+app.on('open-url', (e, url) => {
+  e.preventDefault();
+  if (!/^https?:\/\//i.test(url)) return;
+  const win = app.isReady() && (BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0]);
+  if (win) { win.focus(); win.webContents.send('browser:open-tab', url); } else pendingLinks.push(url);
+});
 
 registerResourceScheme(); // before 'ready'
 
@@ -267,11 +306,16 @@ ipcMain.handle('voice:mic-access', async (e) => {
 });
 
 app.whenReady().then(() => {
+  if (!primary) return; // this copy only handed its link to the running Aura
   hardenSession(session.defaultSession);
   serveResources(session.defaultSession);
   registerAiIpc();
+  // Marks the data folder as Aura's, so the Windows uninstaller only ever offers to delete a folder that is ours.
+  try { fs.writeFileSync(path.join(app.getPath('userData'), '.aura-browser'), 'Aura browser data\n', { flag: 'wx' }); } catch { /* already there */ }
 
-  createWindow();
+  const first = createWindow({ url: linkFrom(process.argv) || pendingLinks.shift() });
+  const more = pendingLinks.splice(0);
+  if (more.length) first.webContents.once('did-finish-load', () => more.forEach((url) => first.webContents.send('browser:open-tab', url)));
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
