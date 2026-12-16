@@ -39,7 +39,7 @@ test('a second launch hands its link to the running Aura and exits; without a li
   const second = (args) => new Promise((resolve) => {
     const child = spawn(electronPath, [ROOT, ...(process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []), ...args], { env, stdio: 'ignore' });
     const t = setTimeout(() => { child.kill(); resolve('still running'); }, 30000);
-    child.on('exit', (code) => { clearTimeout(t); resolve(code); });
+    child.on('exit', (code, signal) => { clearTimeout(t); resolve(code ?? `signal ${signal}`); });
   });
   expect(await second([`${s.url}/second`])).toBe(0);
   await expect.poll(() => urls(page)).toContain(`${s.url}/second`);

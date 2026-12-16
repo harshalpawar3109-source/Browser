@@ -25,7 +25,7 @@ const linkFrom = (argv) => argv.slice(1).find((a) => /^https?:\/\/\S+$/i.test(a)
 // One Aura at a time per profile folder: a second launch hands its link to the running one and quits.
 const primary = app.requestSingleInstanceLock();
 if (!primary) {
-  app.quit();
+  app.exit(0); // the running Aura already has the link; nothing else to start up or shut down
 } else {
   app.on('second-instance', (_e, argv) => {
     const url = linkFrom(argv);
