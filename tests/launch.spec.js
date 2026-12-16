@@ -36,8 +36,9 @@ test('a second launch hands its link to the running Aura and exits; without a li
   const s = await site();
   const { app, page, userData } = await launch();
   const env = { ...process.env, AURA_USER_DATA: userData };
+  // No Chromium sandbox for this plain spawn: CI machines (Ubuntu 24.04) refuse it for a non-installed Electron.
   const second = (args) => new Promise((resolve) => {
-    const child = spawn(electronPath, [ROOT, ...(process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []), ...args], { env, stdio: 'ignore' });
+    const child = spawn(electronPath, [ROOT, '--no-sandbox', ...args], { env, stdio: 'ignore' });
     const t = setTimeout(() => { child.kill(); resolve('still running'); }, 30000);
     child.on('exit', (code, signal) => { clearTimeout(t); resolve(code ?? `signal ${signal}`); });
   });
