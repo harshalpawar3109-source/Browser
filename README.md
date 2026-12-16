@@ -15,7 +15,7 @@ Get the latest version from **[Releases](https://github.com/harshalpawar3109-sou
 |---|---|
 | Mac with Apple silicon (M1–M4) | `Aura-…-mac-arm64.dmg` |
 | Mac with Intel | `Aura-…-mac-x64.dmg` |
-| Windows | `Aura-…-win-x64.exe` (installer) or `Aura-…-win-portable.exe` (no install) |
+| Windows | `Aura-Setup-….exe` (installer) or `Aura-…-portable.exe` (no install) |
 | Linux | `Aura-…-linux-x86_64.AppImage` |
 
 **Opening it the first time.** Aura is an independent project and isn't signed with paid Apple or Microsoft
@@ -24,8 +24,31 @@ certificates, so your system will warn you once:
 - **macOS:** drag Aura to Applications and open it. When macOS says it can't verify the developer, go to
   **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app is "damaged", run
   `xattr -dr com.apple.quarantine /Applications/Aura.app` in Terminal, then open it again.
-- **Windows:** if SmartScreen appears, click **More info → Run anyway**.
+- **Windows:** if SmartScreen appears, click **More info → Run anyway**. See *Installing on Windows* below.
 - **Linux:** make the AppImage executable (`chmod +x Aura-*.AppImage`) and run it.
+
+### Installing on Windows
+
+**Setup (`Aura-Setup-….exe`)** asks a few things and takes about a minute:
+
+1. **Install for:** *Only for me* needs no administrator rights; *Anyone who uses this computer* asks for them.
+2. The license (MIT), then the folder to install into.
+3. It adds Aura to the Start menu and the desktop, and to **Settings → Apps** for uninstalling.
+4. It lists Aura as a web browser. To make it your default: **Settings → Apps → Default apps → Aura → Set
+   default**. Aura never makes itself the default.
+5. *Run Aura* at the end opens it. Links from other apps then open as Aura tabs, in the Aura that's already
+   running.
+
+Updating: run the newer setup; your data stays. **Uninstalling** (Settings → Apps → Aura → Uninstall) removes the
+app, the shortcuts and the browser entry, and asks whether to delete your data too (history, bookmarks,
+settings and the downloaded AI brain, which can be several GB). The answer is *No* unless you choose *Yes*.
+
+**Portable (`Aura-…-portable.exe`)** needs no install: put it in any folder (a USB stick works) and run it. It
+keeps everything in an **Aura Data** folder next to the .exe; delete both to remove it. It starts more slowly
+than the installed version, because it unpacks itself each time.
+
+You need 64-bit Windows 10 or 11. The AI brain runs on your graphics card through Vulkan when it can, and on
+the processor otherwise.
 
 ## Themes (12, built in)
 
@@ -243,6 +266,12 @@ leaving you with Electron's "Cannot find module" error.
 
 `npm run dist:mac`, `npm run dist:win` or `npm run dist:linux` builds into `dist/` on your own machine.
 
+Every push also runs the **Windows installer** workflow on GitHub's Windows machines: it builds the setup and
+portable exe, attaches them to the run (Actions → *Windows installer* → *Aura-Windows*, kept 30 days), then
+installs silently, checks the files, shortcuts, uninstall entry and browser registration, runs the installed
+Aura (a link from Windows, a second launch, the real AI brain), uninstalls, and starts the portable app
+(`scripts/windows-smoke.js`).
+
 ### Publishing a release (maintainers)
 
 Bump `version` in `package.json`, commit, then push a matching tag, for example:
@@ -284,6 +313,9 @@ The suite drives the real Electron app with Playwright: 60 checks (one, real voi
   a page that tries to talk the AI into deleting an account; the Ollama loop; the wake-word logic; only Aura's
   window getting the microphone; the `aura-res://` resource scheme refusing anything off its allow-list; and a
   new tab opened from the assistant leaving your cursor in the assistant.
+- **Opening links:** a web link on the command line opens as the first tab (other things there, like
+  `javascript:` or `file:` addresses, are ignored); a second launch hands its link to the running Aura and exits,
+  and without a link opens a new window; the data folder carries the marker the Windows uninstaller checks.
 - **Setup check:** `npm start`'s pre-flight check passes on a full install, names each missing package, and
   rejects a Node.js one patch below the minimum.
 - **Real brain (opt-in):** `AURA_TEST_LLM=1 AURA_TEST_LLM_DIR=<folder with Qwen3.5-0.8B-Q4_K_M.gguf>` runs the
