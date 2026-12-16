@@ -75,7 +75,11 @@ async function main() {
     return out.split(/\r?\n/).find((l) => l.startsWith('HKEY_') && reg(l, 'DisplayName') === 'Aura') || null;
   })();
   check('Uninstall entry in Settings > Apps', !!uninstallKey, uninstallKey || 'missing');
-  const installDir = uninstallKey ? reg(uninstallKey, 'InstallLocation') : path.join(LOCAL, 'Programs', 'aura-browser');
+  if (uninstallKey) console.log(execFileSync('reg', ['query', uninstallKey], { encoding: 'utf8' }).trim().split(/\r?\n/).map((l) => `      ${l.trim()}`).join('\n'));
+  // The folder, from the uninstall command ("C:\...\Uninstall Aura.exe" /currentuser).
+  const uninstallCmd = (uninstallKey && reg(uninstallKey, 'UninstallString')) || '';
+  const fromCmd = /^"([^"]+)\\[^\\"]+\.exe"/i.exec(uninstallCmd);
+  const installDir = (uninstallKey && reg(uninstallKey, 'InstallLocation')) || (fromCmd ? fromCmd[1] : path.join(LOCAL, 'Programs', 'aura-browser'));
   const exe = path.join(installDir, 'Aura.exe');
   check('Installed for this user, no admin rights', installDir.toLowerCase().startsWith(LOCAL.toLowerCase()), installDir);
   check('Aura.exe installed', exists(exe));
