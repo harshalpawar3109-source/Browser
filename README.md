@@ -1,11 +1,14 @@
-# Aura — a browser that changes with the weather
+# Harx — a browser that changes with the weather
 
-Aura is a personal desktop browser (Chromium engine via Electron) whose **whole interface transforms with the theme**:
+Harx is a personal desktop browser (Chromium engine via Electron) whose **whole interface transforms with the theme**:
 glass, colours, fonts, corner radius and a living animated backdrop. Pick *Frost* and the browser frosts over
 while snow drifts behind the tabs; pick *Neon Noir* and it turns into a synth-wave city. Or let it **follow the
-weather outside** — when it snows where you are, Aura turns snowy on its own.
+weather outside** — when it snows where you are, Harx turns snowy on its own.
 
 ![Glacier theme with the new-tab dashboard](docs/screenshots/glacier.png)
+
+*Harx was called Aura before. If you used Aura, Harx moves your data across the first time it starts (settings,
+bookmarks, sign-ins and the downloaded AI brain).*
 
 ## Download
 
@@ -13,38 +16,38 @@ Get the latest version from **[Releases](https://github.com/harshalpawar3109-sou
 
 | Your computer | File to download |
 |---|---|
-| Mac with Apple silicon (M1–M4) | `Aura-…-mac-arm64.dmg` |
-| Mac with Intel | `Aura-…-mac-x64.dmg` |
-| Windows | `Aura-Setup-….exe` (installer) or `Aura-…-portable.exe` (no install) |
-| Linux | `Aura-…-linux-x86_64.AppImage` |
+| Mac with Apple silicon (M1–M4) | `Harx-…-mac-arm64.dmg` |
+| Mac with Intel | `Harx-…-mac-x64.dmg` |
+| Windows | `Harx-Setup-….exe` (installer) or `Harx-…-portable.exe` (no install) |
+| Linux | `Harx-…-linux-x86_64.AppImage` |
 
-**Opening it the first time.** Aura is an independent project and isn't signed with paid Apple or Microsoft
+**Opening it the first time.** Harx is an independent project and isn't signed with paid Apple or Microsoft
 certificates, so your system will warn you once:
 
-- **macOS:** drag Aura to Applications and open it. When macOS says it can't verify the developer, go to
+- **macOS:** drag Harx to Applications and open it. When macOS says it can't verify the developer, go to
   **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app is "damaged", run
-  `xattr -dr com.apple.quarantine /Applications/Aura.app` in Terminal, then open it again.
+  `xattr -dr com.apple.quarantine /Applications/Harx.app` in Terminal, then open it again.
 - **Windows:** if SmartScreen appears, click **More info → Run anyway**. See *Installing on Windows* below.
-- **Linux:** make the AppImage executable (`chmod +x Aura-*.AppImage`) and run it.
+- **Linux:** make the AppImage executable (`chmod +x Harx-*.AppImage`) and run it.
 
 ### Installing on Windows
 
-**Setup (`Aura-Setup-….exe`)** asks a few things and takes about a minute:
+**Setup (`Harx-Setup-….exe`)** asks a few things and takes about a minute:
 
 1. **Install for:** *Only for me* needs no administrator rights; *Anyone who uses this computer* asks for them.
 2. The license (MIT), then the folder to install into.
-3. It adds Aura to the Start menu and the desktop, and to **Settings → Apps** for uninstalling.
-4. It lists Aura as a web browser. To make it your default: **Settings → Apps → Default apps → Aura → Set
-   default**. Aura never makes itself the default.
-5. *Run Aura* at the end opens it. Links from other apps then open as Aura tabs, in the Aura that's already
+3. It adds Harx to the Start menu and the desktop, and to **Settings → Apps** for uninstalling.
+4. It lists Harx as a web browser. To make it your default: **Settings → Apps → Default apps → Harx → Set
+   default**. Harx never makes itself the default.
+5. *Run Harx* at the end opens it. Links from other apps then open as Harx tabs, in the Harx that's already
    running.
 
-Updating: run the newer setup; your data stays. **Uninstalling** (Settings → Apps → Aura → Uninstall) removes the
+Updating: run the newer setup; your data stays. **Uninstalling** (Settings → Apps → Harx → Uninstall) removes the
 app, the shortcuts and the browser entry, and asks whether to delete your data too (history, bookmarks,
 settings and the downloaded AI brain, which can be several GB). The answer is *No* unless you choose *Yes*.
 
-**Portable (`Aura-…-portable.exe`)** needs no install: put it in any folder (a USB stick works) and run it. It
-keeps everything in an **Aura Data** folder next to the .exe; delete both to remove it. It starts more slowly
+**Portable (`Harx-…-portable.exe`)** needs no install: put it in any folder (a USB stick works) and run it. It
+keeps everything in an **Harx Data** folder next to the .exe; delete both to remove it. It starts more slowly
 than the installed version, because it unpacks itself each time.
 
 You need 64-bit Windows 10 or 11. The AI brain runs on your graphics card through Vulkan when it can, and on
@@ -95,11 +98,11 @@ Yahoo, Proton, Zoho or any other address. Open the avatar at the end of the tool
   side by side.
 - **Same profile:** the provider's sign-in page opens in a new tab of the current window.
 
-You always sign in on the provider's own page. Aura never sees your password. The address is kept on this
+You always sign in on the provider's own page. Harx never sees your password. The address is kept on this
 computer only, as a label for the profile. Removing a profile also deletes its cookies and saved data.
 
 > **About Google sign-in.** Google refuses sign-in ("This browser or app may not be secure") when a browser built
-> on Electron pretends to be plain Chrome. So Aura looks like Chrome to ordinary sites, but on Google's sign-in pages
+> on Electron pretends to be plain Chrome. So Harx looks like Chrome to ordinary sites, but on Google's sign-in pages
 > (`accounts.google.com`, `accounts.youtube.com`) it sends its real identity, which Google accepts. Google can change
 > its checks at any time. If it ever blocks you again, sign in to that account in your normal browser and
 > [open an issue](https://github.com/harshalpawar3109-source/Browser/issues).
@@ -109,7 +112,7 @@ down over the page offering the addresses saved in your profiles: *Use your emai
 address and choose **Fill** (just this once), **Always here** (fills it automatically on this site from then on)
 or **Not here** (never asks on this site). Nothing reaches the page until you choose. Insecure (http) pages are
 never offered your email. Accounts → *Email autofill* lists every site you've decided on, lets you **Forget** a
-choice, and turns the feature off. Aura never fills passwords.
+choice, and turns the feature off. Harx never fills passwords.
 
 ![Accounts](docs/screenshots/accounts.png)
 
@@ -136,17 +139,17 @@ or an action such as *Zen mode*, *Vertical tabs* or *Add an account*.
 |---|---|
 | ![](docs/screenshots/vertical-aurora.png) | ![](docs/screenshots/palette.png) |
 
-## Aura assistant — AI and voice
+## Harx assistant — AI and voice
 
-Press the sparkle button (or **Ctrl J**) to open Aura's assistant beside the page, or just say **“Hey Aura”**.
+Press the sparkle button (or **Ctrl J**) to open Harx's assistant beside the page, or just say **“Hey Harx”**.
 It controls the browser for you: open sites, search, switch and close tabs, scroll, read and summarise the page,
 find text, click a link or button, bookmark, zoom, and change the theme or layout.
 
-![Aura assistant](docs/screenshots/assistant.png)
+![Harx assistant](docs/screenshots/assistant.png)
 
-**Aura's own brain.** The assistant runs an open AI model **inside Aura, on your computer**: no account, no
+**Harx's own brain.** The assistant runs an open AI model **inside Harx, on your computer**: no account, no
 API key and no AI company in the loop. Open the assistant's settings (the sliders icon), pick a size and press
-*Download* once; after that it works offline. Aura suggests the size that suits your computer's memory:
+*Download* once; after that it works offline. Harx suggests the size that suits your computer's memory:
 
 | Size | Model | Download | Good for |
 |---|---|---|---|
@@ -160,9 +163,9 @@ The models are [Qwen 3.5](https://huggingface.co/Qwen) (Apache 2.0, multilingual
 on Apple silicon's GPU (Metal), on Windows and Linux GPUs through Vulkan, and on the CPU otherwise. Each file is
 pinned to an exact revision, size and SHA-256, so a changed or damaged download is deleted instead of used.
 Downloads can be paused and resume where they stopped, and a size you don't use can be deleted to free space.
-Aura answers in the language you write or speak in.
+Harx answers in the language you write or speak in.
 
-![Choosing Aura's brain](docs/screenshots/assistant-brain.png)
+![Choosing Harx's brain](docs/screenshots/assistant-brain.png)
 
 Already run [Ollama](https://ollama.com)? Choose *My Ollama* in the same settings to use one of your models
 instead (`ollama pull qwen3.5:4b` gives the same brain as *Balanced*).
@@ -171,8 +174,8 @@ instead (`ollama pull qwen3.5:4b` gives the same brain as *Balanced*).
 *close this tab*, *tab 3*, *go back*, *scroll down*, *zoom in*, *bookmark this*, *snowy theme*, *zen mode*,
 *vertical tabs*. They never reach an AI even when one is set up.
 
-**Voice.** Click the mic (or **Ctrl Shift Space**) and speak, or turn on *Listen for “Hey Aura”* in the
-assistant settings and say *“Hey Aura, open YouTube”*. Speech is turned into text **on your computer** by
+**Voice.** Click the mic (or **Ctrl Shift Space**) and speak, or turn on *Listen for “Hey Harx”* in the
+assistant settings and say *“Hey Harx, open YouTube”*. Speech is turned into text **on your computer** by
 OpenAI's Whisper (tiny, English) running in WebAssembly; audio is never uploaded or saved. The model (~40 MB)
 downloads once from Hugging Face the first time you use voice, then works offline. With the wake word on, the
 microphone stays open (a dot on the mic button shows it) and each sound is checked locally, which costs a
@@ -182,7 +185,7 @@ little CPU and battery; turn it off when you don't need it. Replies to spoken re
 **Safety rails.** Text on web pages is treated as information, never as instructions. Before the assistant
 clicks anything on a page you get an *Allow / Don't* card in the panel (highlighted when the button looks
 like paying, transferring, deleting or signing out). It is told never to type passwords, PINs, OTPs or card
-details. Web pages can't use the microphone at all; only Aura's own window can.
+details. Web pages can't use the microphone at all; only Harx's own window can.
 
 ## The new-tab dashboard
 
@@ -232,8 +235,8 @@ page with retry, session restore, pop-ups open as tabs, full-screen video, and a
 | Ctrl K | Command palette |
 | Ctrl Shift K | Theme gallery |
 | Ctrl Shift Z | Zen mode |
-| Ctrl J | Aura assistant |
-| Ctrl Shift Space | Talk to Aura |
+| Ctrl J | Harx assistant |
+| Ctrl Shift Space | Talk to Harx |
 | F11 / F12 | Full screen / DevTools for the chrome |
 
 ## Run from source (developers)
@@ -267,9 +270,9 @@ leaving you with Electron's "Cannot find module" error.
 `npm run dist:mac`, `npm run dist:win` or `npm run dist:linux` builds into `dist/` on your own machine.
 
 Every push also runs the **Windows installer** workflow on GitHub's Windows machines: it builds the setup and
-portable exe, attaches them to the run (Actions → *Windows installer* → *Aura-Windows*, kept 30 days), then
+portable exe, attaches them to the run (Actions → *Windows installer* → *Harx-Windows*, kept 30 days), then
 installs silently, checks the files, shortcuts, uninstall entry and browser registration, runs the installed
-Aura (a link from Windows, a second launch, the real AI brain), uninstalls, and starts the portable app
+Harx (a link from Windows, a second launch, the real AI brain), uninstalls, and starts the portable app
 (`scripts/windows-smoke.js`).
 
 ### Publishing a release (maintainers)
@@ -310,11 +313,11 @@ The suite drives the real Electron app with Playwright: 60 checks (one, real voi
   no connection, one download at a time, deleting a size); the tool loop through a scripted stand-in engine
   (tools run in the browser, page text marked as data, schema-breaking input such as unknown fields and
   `javascript:` addresses never run, memory across questions, New chat, Stop); the click confirmation, including
-  a page that tries to talk the AI into deleting an account; the Ollama loop; the wake-word logic; only Aura's
+  a page that tries to talk the AI into deleting an account; the Ollama loop; the wake-word logic; only Harx's
   window getting the microphone; the `aura-res://` resource scheme refusing anything off its allow-list; and a
   new tab opened from the assistant leaving your cursor in the assistant.
 - **Opening links:** a web link on the command line opens as the first tab (other things there, like
-  `javascript:` or `file:` addresses, are ignored); a second launch hands its link to the running Aura and exits,
+  `javascript:` or `file:` addresses, are ignored); a second launch hands its link to the running Harx and exits,
   and without a link opens a new window; the data folder carries the marker the Windows uninstaller checks.
 - **Setup check:** `npm start`'s pre-flight check passes on a full install, names each missing package, and
   rejects a Node.js one patch below the minimum.
@@ -322,7 +325,7 @@ The suite drives the real Electron app with Playwright: 60 checks (one, real voi
   Tiny model: it must switch the theme with a tool call and answer a Hindi question in Hindi.
 - **Real voice (opt-in):** `AURA_TEST_WHISPER=1` runs local Whisper end to end: synthesized speech
   ([espeak-ng](https://github.com/espeak-ng/espeak-ng)) played into a fake microphone must open a tab, while
-  clicks, noise, *“Hey, open the window”* and other talk must not wake Aura. It downloads the speech model once.
+  clicks, noise, *“Hey, open the window”* and other talk must not wake Harx. It downloads the speech model once.
 
 The weather and AI tests use local stand-ins (Open-Meteo, Hugging Face downloads, the AI engine, Ollama), so the
 suite runs offline.
@@ -336,7 +339,7 @@ On a headless Linux box, wrap it in a virtual display: `xvfb-run -a npm test`.
 
 ## Privacy
 
-Aura has no Aura account, cloud sync, analytics or telemetry. History, bookmarks, tasks, stats and the email
+Harx has no Harx account, cloud sync, analytics or telemetry. History, bookmarks, tasks, stats and the email
 addresses you add as profiles are stored only on your computer. Sign-in happens on each provider's own page. The only service the interface itself contacts is Open-Meteo, and only after you enter a city.
 
 The assistant's AI runs on your computer, so your questions, your tabs and the pages it reads for you never
@@ -358,11 +361,11 @@ src/renderer/sound.js   live Web Audio soundscapes, one per effect
 src/renderer/palette.js the Ctrl+K command palette
 src/renderer/autofill.js  email autofill: detects email boxes, asks in a bar, remembers per-site choices
 src/renderer/app.js     tabs, navigation, omnibox, bookmarks, settings, accounts pane, theme switching
-src/main/brain.js       Aura's own AI: the model catalog, checked + resumable downloads, llama.cpp sessions
+src/main/brain.js       Harx's own AI: the model catalog, checked + resumable downloads, llama.cpp sessions
 src/main/ai.js          the assistant: tool definitions + validation, the built-in brain or Ollama, settings
 src/main/resources.js   aura-res:// — serves the speech runtime and caches the Whisper model on disk
 src/renderer/assistant.js the side panel, the browser tools the AI uses, offline quick commands
-src/renderer/voice.js   mic capture, voice-activity detection, "Hey Aura", spoken replies
+src/renderer/voice.js   mic capture, voice-activity detection, "Hey Harx", spoken replies
 src/renderer/voice-worker.js Whisper speech-to-text in a worker (transformers.js + WebAssembly)
 ```
 

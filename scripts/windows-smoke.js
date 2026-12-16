@@ -2,8 +2,8 @@
 //
 //   1. Silent install (just for this user), then check the files, shortcuts, uninstall entry, the browser
 //      registration Windows shows under Default apps, and that the AI engine for Windows is inside.
-//   2. Run the installed Aura: the window, the assistant, a link passed on the command line opening as a tab, a
-//      second launch handing its link to the running Aura, and (with AURA_TEST_LLM_DIR) the real AI brain.
+//   2. Run the installed Harx: the window, the assistant, a link passed on the command line opening as a tab, a
+//      second launch handing its link to the running Harx, and (with AURA_TEST_LLM_DIR) the real AI brain.
 //   3. Silent uninstall: everything removed, the user's data kept.
 //   4. The portable app keeps its data in a folder beside the .exe.
 //
@@ -54,16 +54,16 @@ function pageServer() {
 }
 
 async function main() {
-  const setup = path.join(DIST, `Aura-Setup-${version}.exe`);
-  const portable = path.join(DIST, `Aura-${version}-portable.exe`);
+  const setup = path.join(DIST, `Harx-Setup-${version}.exe`);
+  const portable = path.join(DIST, `Harx-${version}-portable.exe`);
   check('Setup exe was built', exists(setup), exists(setup) ? `${mb(setup)} MB` : setup);
   check('Portable exe was built', exists(portable), exists(portable) ? `${mb(portable)} MB` : portable);
   if (!exists(setup)) throw new Error('nothing to test');
 
   // Data from "a previous install", to prove a silent uninstall keeps it.
-  const userData = path.join(ROAMING, 'Aura');
+  const userData = path.join(ROAMING, 'Harx');
   fs.mkdirSync(userData, { recursive: true });
-  fs.writeFileSync(path.join(userData, '.aura-browser'), 'Aura browser data\n');
+  fs.writeFileSync(path.join(userData, '.harx-browser'), 'Harx browser data\n');
   fs.writeFileSync(path.join(userData, 'keep-me.txt'), 'bookmarks would be here');
 
   /* ------------------------------------------------------------------ 1. install */
@@ -71,25 +71,25 @@ async function main() {
   const uninstallKey = (() => {
     const base = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
     let out = '';
-    try { out = execFileSync('reg', ['query', base, '/s', '/f', 'Aura', '/d'], { encoding: 'utf8' }); } catch { return null; }
-    return out.split(/\r?\n/).find((l) => l.startsWith('HKEY_') && reg(l, 'DisplayName') === 'Aura') || null;
+    try { out = execFileSync('reg', ['query', base, '/s', '/f', 'Harx', '/d'], { encoding: 'utf8' }); } catch { return null; }
+    return out.split(/\r?\n/).find((l) => l.startsWith('HKEY_') && reg(l, 'DisplayName') === 'Harx') || null;
   })();
   check('Uninstall entry in Settings > Apps', !!uninstallKey, uninstallKey || 'missing');
   if (uninstallKey) console.log(execFileSync('reg', ['query', uninstallKey], { encoding: 'utf8' }).trim().split(/\r?\n/).map((l) => `      ${l.trim()}`).join('\n'));
-  // The folder, from the uninstall command ("C:\...\Uninstall Aura.exe" /currentuser).
+  // The folder, from the uninstall command ("C:\...\Uninstall Harx.exe" /currentuser).
   const uninstallCmd = (uninstallKey && reg(uninstallKey, 'UninstallString')) || '';
   const fromCmd = /^"([^"]+)\\[^\\"]+\.exe"/i.exec(uninstallCmd);
-  const installDir = (uninstallKey && reg(uninstallKey, 'InstallLocation')) || (fromCmd ? fromCmd[1] : path.join(LOCAL, 'Programs', 'aura-browser'));
-  const exe = path.join(installDir, 'Aura.exe');
+  const installDir = (uninstallKey && reg(uninstallKey, 'InstallLocation')) || (fromCmd ? fromCmd[1] : path.join(LOCAL, 'Programs', 'harx-browser'));
+  const exe = path.join(installDir, 'Harx.exe');
   check('Installed for this user, no admin rights', installDir.toLowerCase().startsWith(LOCAL.toLowerCase()), installDir);
-  check('Aura.exe installed', exists(exe));
-  check('Uninstaller installed', exists(path.join(installDir, 'Uninstall Aura.exe')));
+  check('Harx.exe installed', exists(exe));
+  check('Uninstaller installed', exists(path.join(installDir, 'Uninstall Harx.exe')));
   if (uninstallKey) {
     check('Uninstall entry shows the version', reg(uninstallKey, 'DisplayVersion') === version, reg(uninstallKey, 'DisplayVersion'));
     check('Uninstall entry shows the publisher', reg(uninstallKey, 'Publisher') === 'Harshal Pawar', reg(uninstallKey, 'Publisher'));
   }
-  const desktop = path.join(os.homedir(), 'Desktop', 'Aura.lnk');
-  const startMenu = path.join(ROAMING, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Aura.lnk');
+  const desktop = path.join(os.homedir(), 'Desktop', 'Harx.lnk');
+  const startMenu = path.join(ROAMING, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Harx.lnk');
   check('Desktop shortcut', exists(desktop));
   check('Start menu shortcut', exists(startMenu));
 
@@ -98,12 +98,12 @@ async function main() {
   check('AI engine for Windows is installed', engines.includes('win-x64'), engines.join(', '));
   check('No unused engines: CUDA or ARM (keeps the download small)', !engines.some((e) => e.includes('cuda') || e.includes('arm64')));
 
-  const client = 'HKCU\\Software\\Clients\\StartMenuInternet\\Aura';
-  check('Listed as a browser in Default apps', reg('HKCU\\Software\\RegisteredApplications', 'Aura') === 'Software\\Clients\\StartMenuInternet\\Aura\\Capabilities');
-  check('Can handle https links', reg(`${client}\\Capabilities\\URLAssociations`, 'https') === 'AuraHTML');
-  check('Can handle http links', reg(`${client}\\Capabilities\\URLAssociations`, 'http') === 'AuraHTML');
-  const open = reg('HKCU\\Software\\Classes\\AuraHTML\\shell\\open\\command', '');
-  check('Links open with the installed Aura.exe', !!open && open.toLowerCase().includes(exe.toLowerCase()) && open.includes('"%1"'), open);
+  const client = 'HKCU\\Software\\Clients\\StartMenuInternet\\Harx';
+  check('Listed as a browser in Default apps', reg('HKCU\\Software\\RegisteredApplications', 'Harx') === 'Software\\Clients\\StartMenuInternet\\Harx\\Capabilities');
+  check('Can handle https links', reg(`${client}\\Capabilities\\URLAssociations`, 'https') === 'HarxHTML');
+  check('Can handle http links', reg(`${client}\\Capabilities\\URLAssociations`, 'http') === 'HarxHTML');
+  const open = reg('HKCU\\Software\\Classes\\HarxHTML\\shell\\open\\command', '');
+  check('Links open with the installed Harx.exe', !!open && open.toLowerCase().includes(exe.toLowerCase()) && open.includes('"%1"'), open);
   check('Did not take over http links without asking', reg('HKCU\\Software\\Classes\\http\\shell\\open\\command', '') === null);
 
   /* ------------------------------------------------------------------ 2. run it */
@@ -115,20 +115,20 @@ async function main() {
   try {
     const page = await app.firstWindow();
     await page.waitForFunction(() => window.__aura && window.__aura.theme(), null, { timeout: 60000 });
-    check('Installed Aura opens its window', true, await page.title());
+    check('Installed Harx opens its window', true, await page.title());
     check('Running as the packaged app', await app.evaluate(({ app: a }) => a.isPackaged));
     const tabs = () => page.evaluate(() => window.__aura.tabs().map((t) => t.url));
     check('A link passed by Windows opens as a tab', !!(await waitFor(async () => (await tabs()).some((u) => u.startsWith(`${site.url}/first`)), 20000)), (await tabs()).join(' | '));
 
-    // A second launch (another link clicked in another app) goes to the running Aura and quits.
+    // A second launch (another link clicked in another app) goes to the running Harx and quits.
     const second = spawn(exe, [`${site.url}/second`], { env, stdio: 'ignore' });
     const quit = await new Promise((resolve) => { const t = setTimeout(() => resolve(false), 30000); second.on('exit', () => { clearTimeout(t); resolve(true); }); });
     check('A second launch hands over its link and exits', quit);
-    check('...and the running Aura opens it in a new tab', !!(await waitFor(async () => (await tabs()).some((u) => u.startsWith(`${site.url}/second`)), 20000)), (await tabs()).join(' | '));
+    check('...and the running Harx opens it in a new tab', !!(await waitFor(async () => (await tabs()).some((u) => u.startsWith(`${site.url}/second`)), 20000)), (await tabs()).join(' | '));
 
     const status = await page.evaluate(() => window.aura.ai.status());
     check('Assistant parts are installed', status.installed === true);
-    check('Data marker written for the uninstaller', exists(path.join(profile, '.aura-browser')));
+    check('Data marker written for the uninstaller', exists(path.join(profile, '.harx-browser')));
 
     if (process.env.AURA_TEST_LLM_DIR) {
       // The real AI brain on Windows: Tiny model, CPU only on CI.
@@ -147,12 +147,12 @@ async function main() {
 
   /* ------------------------------------------------------------------ 3. uninstall */
   // The uninstaller copies itself to a temp folder and returns at once, so wait for the files to go.
-  execFileSync(path.join(installDir, 'Uninstall Aura.exe'), ['/S', '/currentuser'], { stdio: 'inherit' });
+  execFileSync(path.join(installDir, 'Uninstall Harx.exe'), ['/S', '/currentuser'], { stdio: 'inherit' });
   const gone = await waitFor(() => !exists(exe), 120000);
-  check('Uninstall removes Aura.exe', gone);
+  check('Uninstall removes Harx.exe', gone);
   await waitFor(() => !exists(desktop) && !exists(startMenu), 30000);
   check('Uninstall removes the shortcuts', !exists(desktop) && !exists(startMenu));
-  check('Uninstall removes the browser registration', reg(client) === null && reg('HKCU\\Software\\RegisteredApplications', 'Aura') === null && reg('HKCU\\Software\\Classes\\AuraHTML') === null);
+  check('Uninstall removes the browser registration', reg(client) === null && reg('HKCU\\Software\\RegisteredApplications', 'Harx') === null && reg('HKCU\\Software\\Classes\\HarxHTML') === null);
   check('Uninstall entry removed', !uninstallKey || reg(uninstallKey, 'DisplayName') === null);
   check("A silent uninstall keeps the user's data", exists(path.join(userData, 'keep-me.txt')));
 
@@ -163,10 +163,10 @@ async function main() {
   const env2 = { ...process.env };
   delete env2.AURA_USER_DATA;
   const run = spawn(copy, [], { env: env2, stdio: 'ignore', detached: false });
-  const marker = path.join(dir, 'Aura Data', '.aura-browser');
+  const marker = path.join(dir, 'Harx Data', '.harx-browser');
   const made = await waitFor(() => exists(marker), 180000, 1000);
-  check('Portable app starts and keeps its data beside the .exe', made, made ? path.dirname(marker) : 'no "Aura Data" folder after 3 minutes');
-  try { execFileSync('taskkill', ['/IM', 'Aura.exe', '/T', '/F'], { stdio: 'ignore' }); } catch { /* already closed */ }
+  check('Portable app starts and keeps its data beside the .exe', made, made ? path.dirname(marker) : 'no "Harx Data" folder after 3 minutes');
+  try { execFileSync('taskkill', ['/IM', 'Harx.exe', '/T', '/F'], { stdio: 'ignore' }); } catch { /* already closed */ }
   run.kill();
 
   console.log(failed ? `\n${failed} check(s) failed.` : '\nAll Windows checks passed.');

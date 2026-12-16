@@ -1,7 +1,7 @@
 name: Windows installer
 
-# Builds Aura's Windows setup exe and portable exe on a real Windows machine, then installs, runs and uninstalls
-# them (scripts/windows-smoke.js). The two .exe files are attached to the run as "Aura-Windows" (kept 30 days).
+# Builds Harx's Windows setup exe and portable exe on a real Windows machine, then installs, runs and uninstalls
+# them (scripts/windows-smoke.js). The two .exe files are attached to the run as "Harx-Windows" (kept 30 days).
 on:
   push:
     branches: [main, 'claude/**']
@@ -31,10 +31,10 @@ jobs:
       - name: Attach the installers to this run
         uses: actions/upload-artifact@v4
         with:
-          name: Aura-Windows
+          name: Harx-Windows
           path: |
-            dist/Aura-Setup-*.exe
-            dist/Aura-*-portable.exe
+            dist/Harx-Setup-*.exe
+            dist/Harx-*-portable.exe
           retention-days: 30
           compression-level: 0
 

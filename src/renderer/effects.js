@@ -1,4 +1,4 @@
-/* Aura ambient effects engine.
+/* Harx ambient effects engine.
  * One full-window <canvas> sits behind the glass chrome. Each theme names an effect type;
  * this file owns the particle systems. Everything is time-based (dt), DPR-aware, pauses when
  * the window is hidden and draws a single still frame when the OS asks for reduced motion.

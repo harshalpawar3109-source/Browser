@@ -1,6 +1,6 @@
 {
-  "name": "aura-browser",
-  "productName": "Aura",
+  "name": "harx-browser",
+  "productName": "Harx",
   "version": "1.0.0",
   "description": "A personal desktop browser whose whole interface transforms with the theme — snow, sakura, neon, aurora and more.",
   "main": "src/main/main.js",
@@ -20,8 +20,8 @@
     "dist:linux": "electron-builder --linux"
   },
   "build": {
-    "appId": "dev.harshal.aura",
-    "productName": "Aura",
+    "appId": "dev.harshal.harx",
+    "productName": "Harx",
     "files": [
       "src/**/*",
       "build/icon.png",
@@ -68,7 +68,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "executableName": "Aura"
+      "executableName": "Harx"
     },
     "mac": {
       "target": [
@@ -87,7 +87,7 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Aura listens for “Hey Aura” and voice commands. Speech is turned into text on this Mac and is never recorded.",
+        "NSMicrophoneUsageDescription": "Harx listens for “Hey Harx” and voice commands. Speech is turned into text on this Mac and is never recorded.",
         "CFBundleURLTypes": [
           {
             "CFBundleURLName": "Web site URL",
@@ -123,14 +123,14 @@
       "license": "LICENSE",
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "Aura",
-      "uninstallDisplayName": "Aura",
+      "shortcutName": "Harx",
+      "uninstallDisplayName": "Harx",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh",
-      "artifactName": "Aura-Setup-${version}.${ext}"
+      "artifactName": "Harx-Setup-${version}.${ext}"
     },
-    "artifactName": "Aura-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Harx-${version}-${os}-${arch}.${ext}",
     "publish": [
       {
         "provider": "github",
@@ -140,7 +140,7 @@
       }
     ],
     "portable": {
-      "artifactName": "Aura-${version}-portable.${ext}"
+      "artifactName": "Harx-${version}-portable.${ext}"
     },
     "asarUnpack": [
       "**/node_modules/node-llama-cpp/**",

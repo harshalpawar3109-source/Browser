@@ -1,4 +1,4 @@
-/* Aura ambient soundscapes — generated live with Web Audio (no audio files, nothing downloaded).
+/* Harx ambient soundscapes — generated live with Web Audio (no audio files, nothing downloaded).
  * Each theme's effect maps to a scape: wind for snow, rain for Monsoon, crackling fire for Ember,
  * crickets for Verdant, a slow drone for Cosmos / Aurora, a synth hum for Neon Noir …
  */

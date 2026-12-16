@@ -1,4 +1,4 @@
-/* Aura new-tab dashboard: weather, focus tasks, this-week activity, secure-browsing gauge, top sites.
+/* Harx new-tab dashboard: weather, focus tasks, this-week activity, secure-browsing gauge, top sites.
  * Visual language: frosted cards floating over the theme backdrop, one accent hue per chart,
  * values in text colour, honest empty states. Weather comes from Open-Meteo (free, no API key).
  */
@@ -165,7 +165,7 @@
   function weatherCard() {
     if (!ctx.settings.city) {
       return card('weather', 'Weather', 'Live, free, no account', null, h('div', { class: 'dash-empty' }, [
-        h('p', { text: 'Add your city to see the sky — and let Aura theme itself to it.' }),
+        h('p', { text: 'Add your city to see the sky — and let Harx theme itself to it.' }),
         h('button', { class: 'dash-link', text: 'Set city', 'data-testid': 'dash-weather-setup', onclick: () => ctx.openSettings('set-city') }),
       ]));
     }

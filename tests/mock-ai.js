@@ -42,7 +42,7 @@ const bytes = (n, seed) => { const b = Buffer.alloc(n); for (let i = 0; i < n; i
  *   small     4 MB, sent slowly in pieces (so it can be paused and resumed)
  *   balanced  the server sends different bytes than the catalog's checksum (a tampered file)
  *   large     claims to be 50 TB (never enough disk space)
- * Returns env for Aura plus the catalog, the requests seen and the file contents.
+ * Returns env for Harx plus the catalog, the requests seen and the file contents.
  */
 async function modelServer({ slowMs = 40 } = {}) {
   const files = { tiny: bytes(300 * 1024, 1), small: bytes(4 * 1024 * 1024, 2), balanced: bytes(200 * 1024, 3) };

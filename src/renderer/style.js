@@ -1,4 +1,4 @@
-/* Aura Style Studio: personal layout and finish on top of any theme.
+/* Harx Style Studio: personal layout and finish on top of any theme.
  * Layout (top tabs / vertical sidebar), density, corner style, frost (glass blur), accent colour,
  * Zen mode (chrome hides until you reach for it) and ambient sound.
  */

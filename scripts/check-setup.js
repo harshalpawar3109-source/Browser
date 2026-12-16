@@ -18,7 +18,7 @@ if (want) {
   for (var i = 0; i < 3; i++) {
     if ((have[i] || 0) !== (need[i] || 0)) { tooOld = (have[i] || 0) < (need[i] || 0); break; }
   }
-  if (tooOld) problems.push('Node.js ' + process.versions.node + ' is too old: Aura needs ' + want + ' or newer. Install the current LTS from https://nodejs.org, then run "npm install" again.');
+  if (tooOld) problems.push('Node.js ' + process.versions.node + ' is too old: Harx needs ' + want + ' or newer. Install the current LTS from https://nodejs.org, then run "npm install" again.');
 }
 
 var names = Object.keys(pkg.dependencies || {}).concat(['electron']);
@@ -26,7 +26,7 @@ var missing = names.filter(function (name) {
   return !fs.existsSync(path.join(root, 'node_modules', name, 'package.json'));
 });
 if (missing.length) {
-  problems.push('Some packages Aura needs are not installed (' + missing.join(', ') + '). This happens after pulling an update. Run "npm install" in this folder, then "npm start" again.');
+  problems.push('Some packages Harx needs are not installed (' + missing.join(', ') + '). This happens after pulling an update. Run "npm install" in this folder, then "npm start" again.');
 }
 
 if (problems.length) {

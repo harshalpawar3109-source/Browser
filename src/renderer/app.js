@@ -1,4 +1,4 @@
-/* Aura browser — renderer (the browser chrome). */
+/* Harx browser — renderer (the browser chrome). */
 (function () {
   'use strict';
 
@@ -491,7 +491,7 @@
       $('#err-detail').textContent = `${tab.error.description || 'Unknown error'} (${tab.error.code})`;
     } else err.hidden = true;
 
-    document.title = isNew ? 'Aura' : `${tab.title} — Aura`;
+    document.title = isNew ? 'Harx' : `${tab.title} — Harx`;
   }
 
   /* ------------------------------------------------------------ omnibox + suggestions */
@@ -1159,7 +1159,7 @@
     btn.replaceChildren(Profiles.avatar(me, 26));
     btn.title = me.email ? `${me.name} — ${me.email}` : `${me.name} (profile)`;
     btn.onclick = () => (drawerOpen() ? closeDrawer() : openDrawer('accounts'));
-    document.title = 'Aura';
+    document.title = 'Harx';
   }
 
   function switchProfileHere(id) {
@@ -1258,7 +1258,7 @@
         el('div', { class: 'field row' }, [el('label', { for: 'account-separate', html: 'Separate profile <span class="hint">own logins, bookmarks &amp; theme, in its own window</span>' }), separate]),
         msg,
         el('button', { class: 'pill-btn', text: `Add ${prov.name} account`, 'data-testid': 'account-submit', onclick: submit }),
-        el('p', { class: 'acct-privacy', text: 'You sign in on the provider’s own page. Aura never sees or stores your password; the address stays on this computer.' }),
+        el('p', { class: 'acct-privacy', text: 'You sign in on the provider’s own page. Harx never sees or stores your password; the address stays on this computer.' }),
       ]);
     }
 
@@ -1271,7 +1271,7 @@
       tiles,
       form,
       el('h4', { class: 'pane-h', text: 'Email autofill' }),
-      el('p', { class: 'pane-lead', text: 'When a site asks for your email, Aura offers the addresses above in a bar over the page. Nothing is filled until you say so.' }),
+      el('p', { class: 'pane-lead', text: 'When a site asks for your email, Harx offers the addresses above in a bar over the page. Nothing is filled until you say so.' }),
       Autofill.renderSettings(),
     ].filter(Boolean));
   }
@@ -1290,8 +1290,8 @@
     action('Add an account', 'Google, Microsoft, any email', () => { openDrawer('accounts'); }, 'sign in login gmail outlook profile');
     action('Settings', '', () => openDrawer('settings'), 'preferences options');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
-    action('Ask Aura', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
-    action('Talk to Aura', 'Ctrl Shift Space', () => Voice.talk(), 'voice speak microphone mic hey aura', 6);
+    action('Ask Harx', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
+    action('Talk to Harx', 'Ctrl Shift Space', () => Voice.talk(), 'voice speak microphone mic hey aura', 6);
     tabs.forEach((t) => items.push({ kind: 'Tab', title: t.title, hint: t.url === NEWTAB ? '' : hostOf(t.url), run: () => activateTab(t.id), weight: t.url === NEWTAB ? 1 : 10, keywords: t.url }));
     Themes.list.forEach((t) => items.push({ kind: 'Theme', title: t.name, hint: t.mood, run: () => chooseTheme(t.id, null), weight: 2, keywords: 'theme' }));
     Profiles.list().filter((p) => p.id !== Profiles.currentId).forEach((p) => items.push({ kind: 'Profile', title: p.name, hint: p.email, run: () => openProfileWindow(p.id), weight: 3, keywords: `profile account ${p.email}` }));

@@ -5,7 +5,7 @@ const { _electron: electron } = require('@playwright/test');
 
 const ROOT = path.join(__dirname, '..');
 
-/** Launch Aura with an isolated, throw-away profile. Reuse `profileDir` to test persistence. */
+/** Launch Harx with an isolated, throw-away profile. Reuse `profileDir` to test persistence. */
 async function launch({ profileDir, args: extraArgs = [], env = {} } = {}) {
   const userData = profileDir || fs.mkdtempSync(path.join(os.tmpdir(), 'aura-test-'));
   const args = [ROOT];

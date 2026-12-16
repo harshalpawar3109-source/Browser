@@ -1,4 +1,4 @@
-/* Aura "Customize home": what the new tab shows, and how each dashboard widget looks.
+/* Harx "Customize home": what the new tab shows, and how each dashboard widget looks.
  * Sections (clock, search, quick links, widgets, theme strip) can be shown or hidden. Widgets can be
  * reordered (drag on the page or in the list, or the arrow buttons), hidden, made wide, given one of
  * five card looks and their own colour. Everything lives in settings.home and is validated on load,

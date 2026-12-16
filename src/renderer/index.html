@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' aura-res: 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self'; media-src 'self' blob: mediastream:; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com aura-res:; object-src 'none'; base-uri 'none'" />
-  <title>Aura</title>
+  <title>Harx</title>
   <link rel="stylesheet" href="fonts.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -16,7 +16,7 @@
     <!-- Tab strip doubles as the window title bar -->
     <header id="tabbar" class="glass-band">
       <div class="traffic-space"></div>
-      <div class="brand" data-testid="brand" title="Aura"><span class="brand-dot"></span></div>
+      <div class="brand" data-testid="brand" title="Harx"><span class="brand-dot"></span></div>
       <div id="tabs" role="tablist" aria-label="Open tabs" data-testid="tab-list"></div>
       <button class="icon-btn new-tab-btn" id="btn-new-tab" data-testid="btn-new-tab" title="New tab (Ctrl+T)" aria-label="New tab"></button>
       <div class="drag-fill"></div>
@@ -42,8 +42,8 @@
         <ul id="suggestions" role="listbox" data-testid="suggestions" hidden></ul>
       </div>
 
-      <button class="icon-btn mic-btn" id="btn-mic" data-testid="btn-mic" title="Talk to Aura (Ctrl+Shift+Space)" aria-label="Talk to Aura" aria-pressed="false"></button>
-      <button class="icon-btn ai-btn" id="btn-ai" data-testid="btn-ai" title="Aura assistant (Ctrl+J)" aria-label="Aura assistant"></button>
+      <button class="icon-btn mic-btn" id="btn-mic" data-testid="btn-mic" title="Talk to Harx (Ctrl+Shift+Space)" aria-label="Talk to Harx" aria-pressed="false"></button>
+      <button class="icon-btn ai-btn" id="btn-ai" data-testid="btn-ai" title="Harx assistant (Ctrl+J)" aria-label="Harx assistant"></button>
       <button class="icon-btn theme-btn" id="btn-themes" data-testid="btn-themes" title="Themes (Ctrl+Shift+K)" aria-label="Themes">
         <span class="theme-btn-glyph" id="theme-glyph"></span>
       </button>
@@ -96,10 +96,10 @@
     </main>
   </div>
 
-  <aside id="ai-panel" data-testid="ai-panel" aria-label="Aura assistant">
+  <aside id="ai-panel" data-testid="ai-panel" aria-label="Harx assistant">
     <header class="ai-head">
       <span class="ai-mark" id="ai-mark" aria-hidden="true"></span>
-      <div class="ai-title"><b>Aura</b><span class="ai-provider" id="ai-provider" data-testid="ai-provider"></span></div>
+      <div class="ai-title"><b>Harx</b><span class="ai-provider" id="ai-provider" data-testid="ai-provider"></span></div>
       <button class="icon-btn small" id="ai-new" data-testid="ai-new" title="New chat" aria-label="New chat"></button>
       <button class="icon-btn small" id="ai-settings-btn" data-testid="ai-settings-btn" title="Assistant settings" aria-label="Assistant settings"></button>
       <button class="icon-btn small" id="ai-close" data-testid="ai-close" title="Close (Esc)" aria-label="Close assistant"></button>
@@ -108,14 +108,14 @@
     <div class="ai-log" id="ai-log" data-testid="ai-log" role="log" aria-live="polite">
       <div class="ai-empty" id="ai-empty">
         <p class="ai-hello">Ask me anything, or tell me what to do.</p>
-        <p class="hint-line">I can open sites, search, switch and close tabs, read and summarise the page, find text, click links, zoom, and change Aura's look. Say <b>“Hey Aura”</b> or press the mic to talk.</p>
+        <p class="hint-line">I can open sites, search, switch and close tabs, read and summarise the page, find text, click links, zoom, and change Harx's look. Say <b>“Hey Harx”</b> or press the mic to talk.</p>
         <div class="ai-suggest" id="ai-suggest"></div>
       </div>
     </div>
     <p class="voice-status hint-line" id="voice-status" data-testid="voice-status" hidden></p>
     <form class="ai-form" id="ai-form" data-testid="ai-form">
-      <button type="button" class="icon-btn mic-btn" id="ai-mic" data-testid="ai-mic" aria-label="Talk to Aura" aria-pressed="false"></button>
-      <textarea id="ai-input" data-testid="ai-input" rows="1" placeholder="Ask Aura…" aria-label="Message Aura" spellcheck="true"></textarea>
+      <button type="button" class="icon-btn mic-btn" id="ai-mic" data-testid="ai-mic" aria-label="Talk to Harx" aria-pressed="false"></button>
+      <textarea id="ai-input" data-testid="ai-input" rows="1" placeholder="Ask Harx…" aria-label="Message Harx" spellcheck="true"></textarea>
       <button type="submit" class="icon-btn ai-send" id="ai-send" data-testid="ai-send" aria-label="Send" data-state="send"></button>
     </form>
   </aside>

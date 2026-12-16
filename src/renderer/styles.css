@@ -1,4 +1,4 @@
-/* Aura chrome styles. Every colour, font and radius comes from theme tokens set on :root by app.js. */
+/* Harx chrome styles. Every colour, font and radius comes from theme tokens set on :root by app.js. */
 
 :root {
   /* Defaults (overwritten by the active theme) */
@@ -1402,7 +1402,7 @@ body.zen #suggestions { z-index: 28; }
 .fill-settings .fill-sites li { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: var(--radius-sm); }
 .fill-settings .fill-sites li:hover { background: var(--glass); }
 
-/* ------------------------------------------------------------------ Aura assistant */
+/* ------------------------------------------------------------------ Harx assistant */
 :root { --ai-w: 372px; }
 body.ai-open #app { margin-right: calc(var(--ai-w) + 6px); transition: margin-right 360ms var(--ease); }
 #app { transition: margin-right 360ms var(--ease); }
@@ -1410,7 +1410,7 @@ body.ai-open #app { margin-right: calc(var(--ai-w) + 6px); transition: margin-ri
 .ai-btn svg, .ai-mark svg { color: var(--accent); filter: drop-shadow(0 0 6px var(--glow)); }
 .ai-btn.active { background: var(--glass); border-color: var(--border); }
 
-/* mic: a quiet dot while waiting for "Hey Aura", a glowing ring while it is listening to you */
+/* mic: a quiet dot while waiting for "Hey Harx", a glowing ring while it is listening to you */
 .mic-btn { position: relative; }
 .mic-btn.wake::after {
   content: '';
@@ -1824,7 +1824,7 @@ body.home-editing #newtab {
   body.home-editing #newtab, .nt-customize, .look-tile, .hw-item { transition: none; }
 }
 
-/* ------------------------------------------------------------------ Aura's brain picker */
+/* ------------------------------------------------------------------ Harx's brain picker */
 .brain-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .brain-card {
   position: relative;

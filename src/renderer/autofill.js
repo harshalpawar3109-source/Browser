@@ -1,4 +1,4 @@
-/* Aura email autofill — "use my email everywhere, but ask me first".
+/* Harx email autofill — "use my email everywhere, but ask me first".
  *
  * When a secure (https) page shows an email / username box, a permission bar slides down above the page
  * offering the email addresses saved in your profiles. Nothing reaches the page until you click:
@@ -7,7 +7,7 @@
  *   Not here        never offer on this site
  * Choices are listed, and can be undone, in Accounts → Email autofill.
  *
- * Pages run without any Aura code inside them. A tiny detector is injected into the page's main frame after
+ * Pages run without any Harx code inside them. A tiny detector is injected into the page's main frame after
  * it loads; it can only print a marker to the console, which the chrome listens for. A page can fake that
  * marker, but all it gets is the question: the email is only sent after you answer it.
  */
@@ -148,13 +148,13 @@
       if (act === 'never') {
         state.sites[current.origin] = { mode: 'never' };
         save();
-        ctx.toast(`Aura won’t offer your email on ${host}`);
+        ctx.toast(`Harx won’t offer your email on ${host}`);
         return;
       }
       const email = chosen();
       if (act === 'always') { state.sites[current.origin] = { mode: 'always', email }; save(); }
       const ok = await fill(current.tab, current.origin, email);
-      if (!ok) ctx.toast('The email box is gone — click into it and Aura will ask again');
+      if (!ok) ctx.toast('The email box is gone — click into it and Harx will ask again');
     }));
     el.hidden = false;
     el.setAttribute('role', 'dialog');

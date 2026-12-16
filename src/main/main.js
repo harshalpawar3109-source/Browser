@@ -6,26 +6,43 @@ const { app, BrowserWindow, ipcMain, session, shell, systemPreferences } = requi
 const { registerResourceScheme, serveResources } = require('./resources');
 const { registerAiIpc } = require('./ai');
 
+// This browser was called Aura before it became Harx. Its data folder is named after the app, so bring the old
+// one along once (settings, bookmarks, sign-ins, the downloaded AI brain). Only a folder that is clearly ours.
+function bringOldData(from, to) {
+  try {
+    if (!fs.existsSync(from)) return;
+    // Electron makes an empty folder for the new name before this runs; anything in it means it's already in use.
+    if (fs.existsSync(to) && fs.readdirSync(to).length) return;
+    const ours = ['.aura-browser', 'ai-settings.json', path.join('Partitions', 'aura')].some((f) => fs.existsSync(path.join(from, f)));
+    if (!ours) return;
+    if (fs.existsSync(to)) fs.rmdirSync(to);
+    fs.renameSync(from, to);
+  } catch { /* in use, or on another drive: start fresh and leave the old folder alone */ }
+}
+
 // Allow isolated profiles (used by the automated tests, handy for a "guest" profile too).
 if (process.env.AURA_USER_DATA) {
   app.setPath('userData', process.env.AURA_USER_DATA);
 } else if (process.env.PORTABLE_EXECUTABLE_DIR) {
   // The portable Windows app keeps everything (history, settings, the AI brain) in a folder beside the .exe.
-  app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'Aura Data'));
+  bringOldData(path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'Aura Data'), path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'Harx Data'));
+  app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'Harx Data'));
+} else {
+  bringOldData(path.join(app.getPath('appData'), 'Aura'), app.getPath('userData'));
 }
 
-const APP_ID = 'dev.harshal.aura';
+const APP_ID = 'dev.harshal.harx';
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID); // taskbar grouping + Start menu pinning
 
-/* Opening links from other apps (when Aura is the default browser, or a link is dropped on its icon).
+/* Opening links from other apps (when Harx is the default browser, or a link is dropped on its icon).
  * Windows and Linux pass the address on the command line; macOS sends 'open-url'. Only web addresses open. */
 let pendingLinks = [];
 const linkFrom = (argv) => argv.slice(1).find((a) => /^https?:\/\/\S+$/i.test(a)) || null;
 
-// One Aura at a time per profile folder: a second launch hands its link to the running one and quits.
+// One Harx at a time per profile folder: a second launch hands its link to the running one and quits.
 const primary = app.requestSingleInstanceLock();
 if (!primary) {
-  app.exit(0); // the running Aura already has the link; nothing else to start up or shut down
+  app.exit(0); // the running Harx already has the link; nothing else to start up or shut down
 } else {
   app.on('second-instance', (_e, argv) => {
     const url = linkFrom(argv);
@@ -38,7 +55,7 @@ if (!primary) {
     if (win.isMinimized()) win.restore();
     win.focus();
     if (url) win.webContents.send('browser:open-tab', url);
-    else createWindow(); // launching Aura again opens a new window, as browsers do
+    else createWindow(); // launching Harx again opens a new window, as browsers do
   });
 }
 
@@ -55,18 +72,18 @@ const isMac = process.platform === 'darwin';
 const PARTITION_RE = /^persist:aura(-[a-z0-9]{4,40})?$/;
 const PROFILE_RE = /^[a-z0-9]{4,40}$|^default$/;
 
-// Aura is a Chromium browser, so on ordinary sites it identifies as Chrome (like Brave or Vivaldi do)
+// Harx is a Chromium browser, so on ordinary sites it identifies as Chrome (like Brave or Vivaldi do)
 // instead of advertising "Electron/x" and the app name.
 const ELECTRON_UA = app.userAgentFallback;
 const CLEAN_UA = ELECTRON_UA
   .replace(/\s*Electron\/\S+/g, '')
-  .replace(/\s*aura-browser\/\S+/gi, '')
-  .replace(/\s*Aura\/\S+/g, '');
+  .replace(/\s*harx-browser\/\S+/gi, '')
+  .replace(/\s*Harx\/\S+/g, '');
 app.userAgentFallback = CLEAN_UA;
 
 // Google's sign-in pages are the exception. A UA that claims "Chrome" while the browser's client hints
 // say only "Chromium" is what Google flags as "This browser or app may not be secure"; the honest
-// Electron UA is accepted. So sign-in hosts (exact https hosts only) get Aura's real identity.
+// Electron UA is accepted. So sign-in hosts (exact https hosts only) get Harx's real identity.
 const SIGN_IN_HOSTS = new Set(['accounts.google.com', 'accounts.youtube.com']);
 function isSignInUrl(url) {
   try {
@@ -128,7 +145,7 @@ function createWindow({ profile, url } = {}) {
     trafficLightPosition: isMac ? { x: 14, y: 14 } : undefined,
     backgroundColor: '#0d1220',
     show: false,
-    title: 'Aura',
+    title: 'Harx',
     icon: path.join(__dirname, '../../build/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -172,7 +189,7 @@ app.on('web-contents-created', (_event, contents) => {
   // Harden every <webview> before it attaches: no node, no custom preload, only web protocols.
   contents.on('will-attach-webview', (event, webPreferences, params) => {
     if (!PARTITION_RE.test(params.partition || '')) {
-      event.preventDefault(); // only Aura's own profile sessions may host pages
+      event.preventDefault(); // only Harx's own profile sessions may host pages
       return;
     }
     delete webPreferences.preload;
@@ -212,7 +229,7 @@ app.on('web-contents-created', (_event, contents) => {
     });
   });
 
-  // Pop-ups / target=_blank open as a new Aura tab instead of a bare window.
+  // Pop-ups / target=_blank open as a new Harx tab instead of a bare window.
   contents.setWindowOpenHandler(({ url }) => {
     const host = BrowserWindow.fromWebContents(contents.hostWebContents);
     if (host) host.webContents.send('browser:open-tab', url);
@@ -274,7 +291,7 @@ function hardenSession(ses) {
     }
   });
   // Deny permission prompts we don't surface in the UI yet (camera, geolocation...). The microphone is only
-  // for Aura's own window (the voice assistant), audio only; web pages in tabs never get it.
+  // for Harx's own window (the voice assistant), audio only; web pages in tabs never get it.
   ses.setPermissionRequestHandler((wc, permission, callback, details = {}) => {
     if (permission === 'media') {
       const types = details.mediaTypes || [];
@@ -306,12 +323,12 @@ ipcMain.handle('voice:mic-access', async (e) => {
 });
 
 app.whenReady().then(() => {
-  if (!primary) return; // this copy only handed its link to the running Aura
+  if (!primary) return; // this copy only handed its link to the running Harx
   hardenSession(session.defaultSession);
   serveResources(session.defaultSession);
   registerAiIpc();
-  // Marks the data folder as Aura's, so the Windows uninstaller only ever offers to delete a folder that is ours.
-  try { fs.writeFileSync(path.join(app.getPath('userData'), '.aura-browser'), 'Aura browser data\n', { flag: 'wx' }); } catch { /* already there */ }
+  // Marks the data folder as Harx's, so the Windows uninstaller only ever offers to delete a folder that is ours.
+  try { fs.writeFileSync(path.join(app.getPath('userData'), '.harx-browser'), 'Harx browser data\n', { flag: 'wx' }); } catch { /* already there */ }
 
   const first = createWindow({ url: linkFrom(process.argv) || pendingLinks.shift() });
   const more = pendingLinks.splice(0);

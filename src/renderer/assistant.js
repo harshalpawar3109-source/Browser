@@ -1,6 +1,6 @@
-/* Aura assistant — the side panel, the browser tools the AI uses, and quick commands that work offline.
+/* Harx assistant — the side panel, the browser tools the AI uses, and quick commands that work offline.
  *
- * The AI itself runs in the main process (src/main/ai.js), on this computer: Aura's own built-in brain (an
+ * The AI itself runs in the main process (src/main/ai.js), on this computer: Harx's own built-in brain (an
  * open-weights model, downloaded once), or a model you run yourself with Ollama. When it wants to act, the main process asks this window to run a tool (open a site,
  * switch tab, read the page…) and gets the result back. Simple commands ("open youtube", "new tab",
  * "scroll down", "frost theme") never reach an AI at all: they run here instantly, even with no AI set up.
@@ -127,7 +127,7 @@
     bottom: 'window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })',
   };
 
-  // Visible text only; the page can't run anything in Aura's window, it can only return text.
+  // Visible text only; the page can't run anything in Harx's window, it can only return text.
   const READ_JS = `(() => ({ title: document.title, url: location.href,
     text: ((document.body && document.body.innerText) || '').replace(/\\n{3,}/g, '\\n\\n').slice(0, 60000) }))()`;
 
@@ -197,7 +197,7 @@
       }
       case 'read_page': {
         const view = pageOf(tab);
-        if (!view) return { title: 'New tab', url: 'aura://newtab', text: "Aura's new tab page (clock, search box and shortcuts). No web page is open." };
+        if (!view) return { title: 'New tab', url: 'aura://newtab', text: "Harx's new tab page (clock, search box and shortcuts). No web page is open." };
         const page = await view.executeJavaScript(READ_JS);
         // Capped here too: the page controls its own JavaScript, so its own slice() can't be trusted.
         const text = String((page && page.text) || '').slice(0, 60000);
@@ -374,10 +374,10 @@
     if (!aiReady()) await refreshStatus();
     if (!aiReady()) {
       // No AI yet: still useful — search for it, and point at the setup.
-      const say = "I can do quick browser commands now. For questions and longer tasks, download Aura's brain in the assistant settings. It's a one-time download, and then it works offline.";
+      const say = "I can do quick browser commands now. For questions and longer tasks, download Harx's brain in the assistant settings. It's a one-time download, and then it works offline.";
       addBubble('aura', say);
       showSetup(true);
-      return voice ? "Download Aura's brain in the assistant settings for that." : say;
+      return voice ? "Download Harx's brain in the assistant settings for that." : say;
     }
 
     setBusy(true);
@@ -397,7 +397,7 @@
         if (res.code === 'NO_MODEL' || res.code === 'NO_MEMORY') showSetup(true);
         return res.error || '';
       }
-      const full = typeof res.text === 'string' ? res.text : reply;
+      const full = plainText(typeof res.text === 'string' ? res.text : reply);
       if (full.trim() && full !== reply) {
         // Some streamed pieces hadn't arrived yet: show the complete answer.
         if (!currentBubble) currentBubble = addBubble('aura', '');
@@ -412,6 +412,13 @@
     }
   }
   let deltaSink = null;
+
+  // Small models still write Markdown now and then; the bubble shows (and the voice reads) plain text.
+  const plainText = (t) => String(t)
+    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+    .replace(/__([^_\n]+?)__/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/`([^`\n]+)`/g, '$1');
 
   function stop() {
     if (busy) bridge.stop();
@@ -483,7 +490,7 @@
     progress = null;
     await refreshStatus();
     renderSetup();
-    if (res.ok) { ctx.toast(`Aura's brain is ready: ${modelById(id).name}. It now works offline.`); if (status.ready && bridge.warm) bridge.warm(); }
+    if (res.ok) { ctx.toast(`Harx's brain is ready: ${modelById(id).name}. It now works offline.`); if (status.ready && bridge.warm) bridge.warm(); }
     else if (!res.cancelled) ctx.toast(res.error || 'The download failed.');
     const msg = $('#ai-brain-msg');
     if (msg && !res.ok) { msg.textContent = res.error; msg.classList.toggle('bad', !res.cancelled); }
@@ -573,7 +580,7 @@
       el('div', { class: 'seg', role: 'group', 'aria-label': 'AI engine' }, [seg('local', 'Built in'), seg('ollama', 'My Ollama')]),
       status.provider === 'local'
         ? el('div', { class: 'field' }, [
-          el('label', { text: "Aura's brain" }),
+          el('label', { text: "Harx's brain" }),
           el('p', { class: 'hint-line', text: 'An open AI model that runs on this computer. Download it once; after that it works offline, and nothing you ask leaves this computer.' }),
           el('div', { class: 'brain-list', role: 'radiogroup', 'aria-label': 'Brain size' }, status.models.map(modelCard)),
           el('p', { class: 'hint-line', id: 'ai-brain-msg', 'data-testid': 'ai-brain-msg' }),
@@ -583,7 +590,7 @@
           el('div', { class: 'ai-field-row' }, [model, el('button', { class: 'pill-btn', 'data-testid': 'ai-ollama-save', text: 'Use', onclick: saveModel })]),
           el('p', { class: 'hint-line', text: 'For people who already run models with Ollama (ollama.com). Pick one that supports tools, e.g. qwen3.5:4b.' }),
         ]),
-      sw('ai-wake', 'Listen for “Hey Aura”', ' mic stays on, speech is understood on this computer', prefs.wake, (on) => { prefs.wake = on; savePrefs(); window.AuraVoice.setWake(on); }),
+      sw('ai-wake', 'Listen for “Hey Harx”', ' mic stays on, speech is understood on this computer', prefs.wake, (on) => { prefs.wake = on; savePrefs(); window.AuraVoice.setWake(on); }),
       sw('ai-speak', 'Speak replies', ' when you asked by voice', prefs.speak, (on) => { prefs.speak = on; savePrefs(); }),
     ]);
   }
@@ -628,7 +635,7 @@
     input.addEventListener('input', () => { input.style.height = ''; input.style.height = `${Math.min(input.scrollHeight, 140)}px`; });
     panel.setAttribute('aria-hidden', 'true');
 
-    if (!bridge) { $('#btn-ai').hidden = true; return; } // not running inside Aura's shell
+    if (!bridge) { $('#btn-ai').hidden = true; return; } // not running inside Harx's shell
     bridge.onDelta((d) => { if (deltaSink) deltaSink(d); });
     bridge.onDownloadProgress(onDownloadProgress);
     bridge.onAction(({ name, input: i }) => addAction(name, i, false));

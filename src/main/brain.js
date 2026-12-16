@@ -1,11 +1,11 @@
 'use strict';
-/* Aura's own brain: an open-weights language model running inside Aura, on this computer.
+/* Harx's own brain: an open-weights language model running inside Harx, on this computer.
  *
  * No account, no API key, no company in the loop: once the model file is downloaded (once, from Hugging Face,
  * checked against a pinned SHA-256), everything runs offline through llama.cpp (node-llama-cpp), on the GPU
  * where there is one (Apple silicon's Metal, Vulkan, CUDA) and the CPU otherwise.
  *
- * The models are Qwen 3.5 (Apache 2.0): multilingual, good at tool calls, small enough for a laptop. Aura picks
+ * The models are Qwen 3.5 (Apache 2.0): multilingual, good at tool calls, small enough for a laptop. Harx picks
  * a size from the computer's memory; the user can change it.
  */
 const fs = require('fs');
@@ -130,7 +130,7 @@ function startDownload(id, onProgress) {
         h.update(value);
         if (!out.write(value)) await new Promise((r) => out.once('drain', r));
         download.loaded += value.length;
-        if (download.loaded > m.size) throw new Error('The download is bigger than expected, so Aura stopped it.');
+        if (download.loaded > m.size) throw new Error('The download is bigger than expected, so Harx stopped it.');
         const now = Date.now();
         if (now - lastSent > 250) { lastSent = now; onProgress({ id, seq, loaded: download.loaded, total: m.size }); }
       }
@@ -142,7 +142,7 @@ function startDownload(id, onProgress) {
     const digest = h.digest('hex');
     if (size !== m.size || digest !== m.sha256) {
       fs.rmSync(part, { force: true }); // never keep or resume from a bad file
-      throw Object.assign(new Error("The downloaded file didn't match its fingerprint, so Aura deleted it. Try again."), { code: 'BAD_FILE' });
+      throw Object.assign(new Error("The downloaded file didn't match its fingerprint, so Harx deleted it. Try again."), { code: 'BAD_FILE' });
     }
     fs.renameSync(part, final);
     return final;

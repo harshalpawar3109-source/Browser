@@ -1,11 +1,11 @@
-/* Aura voice — "Hey Aura" and push-to-talk.
+/* Harx voice — "Hey Harx" and push-to-talk.
  *
- * The microphone is read only by Aura's own window. Sound is cut into utterances on this computer (a simple
+ * The microphone is read only by Harx's own window. Sound is cut into utterances on this computer (a simple
  * voice-activity detector), and each utterance is turned into text by Whisper running locally in a worker
  * (voice-worker.js). Nothing you say is uploaded; only the final text of a command goes to the AI you chose
  * (and simple commands like "open YouTube" don't even do that).
  *
- * Modes: off · wake (listening for "Hey Aura") · command (the next thing you say is a command) · busy.
+ * Modes: off · wake (listening for "Hey Harx") · command (the next thing you say is a command) · busy.
  */
 (function () {
   'use strict';
@@ -20,13 +20,13 @@
   const MAX_FRAMES = { wake: 240, command: 500 }; // 7 s / 15 s
   const COMMAND_WAIT_MS = 8000;
 
-  // Whisper's usual guesses for "Hey Aura", plus just "Aura, …" at the start.
-  const NAMES = 'aura|ora|aurora|laura|lora|oura|ara|arora|aora|aurah|auras|or a|dora|nora|alright|all right';
-  const WAKE_RE = new RegExp(`^(?:.*?\\b)?(?:(?:hey|hi|hay|hej|heya|ok|okay|hello|yo)\\s+(?:${NAMES})|^(?:aura|ora|laura))\\b\\s*(.*)$`);
+  // Whisper's usual spellings of "Hey Harx", plus just "Harx, …" at the start.
+  const NAMES = 'harx|harks|hark|harx s|hawks|hacks|hax|harcks|harkes|haarks|marks|harps|hurx';
+  const WAKE_RE = new RegExp(`^(?:.*?\\b)?(?:(?:hey|hi|hay|hej|heya|ok|okay|hello|yo)\\s+(?:${NAMES})|^(?:harx|harks|hark))\\b\\s*(.*)$`);
   const GREETING_RE = /^(?:hey|hi|hay|hej|heya|ok|okay|hello|yo)\s+(.*)$/;
   const NAME_AT = new RegExp(`\\b(?:${NAMES})\\b`, 'i');
   // Second opinion, from a pass without the name hint: something name-like must really have been said.
-  const LOOSE_WAKE_RE = new RegExp(`\\b(?:${NAMES}|orah?|aura s)\\b`);
+  const LOOSE_WAKE_RE = new RegExp(`\\b(?:${NAMES}|harks?|hawk|hux)\\b`);
   // Things Whisper "hears" in silence or noise.
   const NOISE_RE = /^(?:you|thank you|thanks|thanks for watching|bye|okay|oh|uh|um|hmm|so|the|a|i)$|^\[.*\]$|^\(.*\)$|^\*.*\*$/;
 
@@ -89,7 +89,7 @@
     if (stream) return true;
     const bridge = window.aura && window.aura.voice;
     if (bridge && !(await bridge.micAccess())) {
-      opts.toast('Aura needs microphone access — allow it in your system settings.');
+      opts.toast('Harx needs microphone access — allow it in your system settings.');
       return false;
     }
     try {
@@ -234,7 +234,7 @@
     });
   }
 
-  // The name hint makes Whisper good at "Aura", but it can also make it "hear" the name in clicks and
+  // The name hint makes Whisper good at "Harx", but it can also make it "hear" the name in clicks and
   // noise, or slip it into "Hey, open the window" said to someone else. So a second, plain pass must agree:
   // either it heard something like the name, or it heard a greeting with *something* where the name goes
   // (it often garbles the name itself: "Hey, or who…"), and not the command words straight after "hey".
@@ -266,7 +266,7 @@
     if (!m) return { action: 'ignored' }; // ordinary talk in the room: not for us
     const rest = m[1].trim();
     if (rest.length > 1) {
-      // "Hey Aura, open YouTube": keep the user's own wording of the command part.
+      // "Hey Harx, open YouTube": keep the user's own wording of the command part.
       const cut = raw.toLowerCase().search(NAME_AT);
       const after = cut >= 0 ? raw.slice(cut).replace(/^(?:or a|all right|\S+)[,.!:;]*\s*/i, '') : rest;
       run(after || rest);
@@ -372,7 +372,7 @@
       b.classList.toggle('wake', wake && !!stream);
       b.classList.toggle('live', mode === 'command' || mode === 'busy');
       b.setAttribute('aria-pressed', String(mode === 'command'));
-      b.title = wake ? 'Listening for “Hey Aura” — click to talk now' : 'Talk to Aura (Ctrl+Shift+Space)';
+      b.title = wake ? 'Listening for “Hey Harx” — click to talk now' : 'Talk to Harx (Ctrl+Shift+Space)';
     });
     document.body.classList.toggle('voice-wake', wake && !!stream);
   }
@@ -384,7 +384,7 @@
       ensureWorker();
       if (!(await startMic())) { wake = false; updateUi(); return false; }
       if (mode === 'off') mode = 'wake';
-      opts.toast(modelReady ? 'Say “Hey Aura”…' : 'Listening for “Hey Aura” (getting speech recognition ready first)');
+      opts.toast(modelReady ? 'Say “Hey Harx”…' : 'Listening for “Hey Harx” (getting speech recognition ready first)');
     } else {
       if (mode === 'wake') mode = 'off';
       if (mode === 'off') stopMic();
@@ -423,7 +423,7 @@
     hush,
     heard,
     transcribe: (audio, { prompt = true } = {}) => transcribe(Float32Array.from(audio), prompt),
-    // The whole path an utterance takes in "Hey Aura" mode: transcribe, double-check the wake word, act.
+    // The whole path an utterance takes in "Hey Harx" mode: transcribe, double-check the wake word, act.
     utterance: async (audio, fromMode = 'wake') => {
       const a = Float32Array.from(audio);
       const text = await transcribe(a.slice());

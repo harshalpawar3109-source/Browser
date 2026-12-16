@@ -1,4 +1,4 @@
-// Aura assistant + voice: panel, quick commands, Aura's built-in brain (download, checks, the tool loop through a
+// Harx assistant + voice: panel, quick commands, Harx's built-in brain (download, checks, the tool loop through a
 // scripted stand-in engine, and an opt-in run of a real model), Ollama, input validation, safety confirmations,
 // microphone permission and the aura-res:// resource scheme.
 const fs = require('fs');
@@ -105,7 +105,7 @@ test.describe('assistant panel and quick commands', () => {
     const { app, page } = await launch();
     await page.keyboard.press('Control+j');
     await ask(page, 'what is on this page?');
-    await expect(lastReply(page)).toContainText("download Aura's brain in the assistant settings");
+    await expect(lastReply(page)).toContainText("download Harx's brain in the assistant settings");
     await expect(page.getByTestId('ai-setup')).toBeVisible();
     await expect(page.getByTestId('ai-provider-local')).toHaveClass(/active/);
     // The real catalog: four sizes, one marked as right for this computer, nothing downloaded.
@@ -173,7 +173,7 @@ test.describe('assistant settings are validated in the main process', () => {
   });
 });
 
-test.describe("downloading Aura's brain (local stand-in for Hugging Face)", () => {
+test.describe("downloading Harx's brain (local stand-in for Hugging Face)", () => {
   test('downloads the pinned file, checks it, and the assistant is ready', async () => {
     const hf = await modelServer();
     const { app, page } = await launch({ env: hf.env });
@@ -343,6 +343,8 @@ test.describe("the brain's tool loop (scripted stand-in engine)", () => {
     await page.getByTestId('ai-new').click();
     await ask(page, 'fresh start');
     await expect(lastReply(page)).toHaveText('You said: fresh start (turn 1)');
+    await ask(page, '**Bold** and `code`');
+    await expect(lastReply(page)).toHaveText('You said: Bold and code (turn 2)'); // Markdown shown as plain text
     await ask(page, 'slow question');
     await expect(page.getByTestId('ai-send')).toHaveAttribute('data-state', 'stop');
     await page.getByTestId('ai-send').click();
@@ -408,15 +410,16 @@ test.describe('the real brain (opt-in)', () => {
 
 
 test.describe('voice', () => {
-  test('"Hey Aura" wake phrases, commands after them, and ordinary talk', async () => {
+  test('"Hey Harx" wake phrases, commands after them, and ordinary talk', async () => {
     const { app, page } = await launch();
     const heard = (t, mode = 'wake') => page.evaluate(([x, m]) => window.__aura.voice.heard(x, m), [t, mode]);
-    expect(await heard('Hey Aura.')).toMatchObject({ action: 'wake' });
-    expect(await heard('Okay, Laura')).toMatchObject({ action: 'wake' });
-    expect(await heard('Hey, alright, scroll down')).toMatchObject({ action: 'command', text: 'scroll down' });
-    expect(await heard('Hey Aura, open YouTube.')).toMatchObject({ action: 'command', text: 'open YouTube.' });
-    // Not for Aura
-    for (const t of ['What time is the meeting tomorrow?', 'They are a team', 'Hey, oral history is fun', 'you', 'Thank you.', '[BLANK_AUDIO]', '(music)', '']) {
+    expect(await heard('Hey Harx.')).toMatchObject({ action: 'wake' });
+    expect(await heard('Okay, Harks')).toMatchObject({ action: 'wake' });
+    expect(await heard('Hey Hawks, scroll down')).toMatchObject({ action: 'command', text: 'scroll down' });
+    expect(await heard('Harx, zoom in')).toMatchObject({ action: 'command', text: 'zoom in' });
+    expect(await heard('Hey Harx, open YouTube.')).toMatchObject({ action: 'command', text: 'open YouTube.' });
+    // Not for Harx
+    for (const t of ['What time is the meeting tomorrow?', 'They are a team', 'Hey, oral history is fun', 'Hey Aura', 'He harvests apples', 'you', 'Thank you.', '[BLANK_AUDIO]', '(music)', '']) {
       expect(await heard(t), t).toMatchObject({ action: 'ignored' });
     }
     await app.close();
@@ -424,14 +427,14 @@ test.describe('voice', () => {
 
   test('a spoken command runs through the assistant', async () => {
     const { app, page } = await launch();
-    await page.evaluate(() => window.__aura.voice.heard('Hey Aura, new tab.', 'wake'));
+    await page.evaluate(() => window.__aura.voice.heard('Hey Harx, new tab.', 'wake'));
     await expect.poll(() => tabCount(page)).toBe(2);
     await expect(page.getByTestId('ai-panel')).toBeVisible();
     await expect(page.getByTestId('ai-msg-user').last()).toHaveText('new tab.');
     await app.close();
   });
 
-  test('only Aura\'s own window may use the microphone; web pages are refused', async () => {
+  test('only Harx\'s own window may use the microphone; web pages are refused', async () => {
     const args = ['--use-fake-device-for-media-stream'];
     const { app, page } = await launch({ args });
     const chrome = await page.evaluate(async () => {
@@ -504,16 +507,16 @@ test.describe('voice with real Whisper', () => {
     fs.writeFileSync(file, Buffer.concat([header, pcm]));
   }
 
-  test('"Hey Aura, new tab" said into the microphone opens a tab; noise and other talk do not wake it', async () => {
+  test('"Hey Harx, open a new tab" said into the microphone opens a tab; noise and other talk do not wake it', async () => {
     test.setTimeout(240_000);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-voice-'));
     const wav = path.join(dir, 'hey.wav');
-    speechWav('Hey Aura, new tab.', wav);
+    speechWav('Hey Harx, open a new tab.', wav);
     const { app, page } = await launch({
       args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}%noloop`],
       env: { AURA_TEST_MODELS_DIR: modelsDir },
     });
-    // Negative cases first: clicks, noise, and talk meant for someone else must not wake Aura.
+    // Negative cases first: clicks, noise, and talk meant for someone else must not wake Harx.
     const utter = (a) => page.evaluate((x) => window.__aura.voice.utterance(x), Array.from(a));
     const clicks = Array.from({ length: 32000 }, (_, i) => (i % 4000 < 40 ? 0.6 : 0));
     const noise = Array.from({ length: 32000 }, () => (Math.random() * 2 - 1) * 0.3);
@@ -530,7 +533,9 @@ test.describe('voice with real Whisper', () => {
     await page.getByTestId('ai-settings-btn').click();
     await page.getByTestId('ai-wake').check();
     await expect(page.getByTestId('btn-mic')).toHaveClass(/wake/);
-    await expect.poll(() => tabCount(page), { timeout: 120_000 }).toBe(2);
+    await expect.poll(() => tabCount(page), { timeout: 120_000, message: 'heard' }).toBe(2).catch(async (e) => {
+      throw new Error(`${e.message}\nheard: ${JSON.stringify((await page.evaluate(() => window.__aura.voice.state())).heard)}`);
+    });
     await expect(page.getByTestId('ai-msg-user').last()).toHaveText(/new tab/i);
     // Turning it off releases the microphone.
     await page.getByTestId('ai-wake').uncheck();

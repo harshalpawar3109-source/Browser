@@ -10,7 +10,7 @@ const THEME_IDS = ['frost', 'glacier', 'sakura', 'neon', 'aurora', 'abyss', 'emb
 const tabs = (page) => page.evaluate(() => window.__aura.tabs());
 const cssVar = (page, name) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 
-test.describe('Aura — boot', () => {
+test.describe('Harx — boot', () => {
   test('starts on a themed new tab with ambient effect running', async () => {
     const { app, page } = await launch();
     await expect(page.getByTestId('newtab')).toBeVisible();
@@ -23,7 +23,7 @@ test.describe('Aura — boot', () => {
   });
 });
 
-test.describe('Aura — themes', () => {
+test.describe('Harx — themes', () => {
   test('gallery lists all 12 themes and switching re-skins the chrome', async () => {
     const { app, page } = await launch();
     await page.getByTestId('btn-themes').click();
@@ -84,7 +84,7 @@ test.describe('Aura — themes', () => {
   });
 });
 
-test.describe('Aura — address bar parsing', () => {
+test.describe('Harx — address bar parsing', () => {
   const cases = [
     ['example.com', 'https://example.com'],
     ['https://example.com/a?b=1', 'https://example.com/a?b=1'],
@@ -105,13 +105,13 @@ test.describe('Aura — address bar parsing', () => {
   });
 });
 
-test.describe('Aura — tabs and navigation', () => {
+test.describe('Harx — tabs and navigation', () => {
   test('navigating loads a page, updates title and leaves the new-tab view', async () => {
     const { app, page } = await launch();
     const address = page.getByTestId('address-bar');
-    await address.fill(html('<h1>Hello</h1>', 'Hello Aura'));
+    await address.fill(html('<h1>Hello</h1>', 'Hello Harx'));
     await address.press('Enter');
-    await expect(page.getByTestId('tab-0')).toContainText('Hello Aura', { timeout: 15_000 });
+    await expect(page.getByTestId('tab-0')).toContainText('Hello Harx', { timeout: 15_000 });
     await expect(page.getByTestId('newtab')).toBeHidden();
     await expect(page.locator('webview')).toHaveCount(1);
     await app.close();
@@ -188,7 +188,7 @@ test.describe('Aura — tabs and navigation', () => {
   });
 });
 
-test.describe('Aura — new-tab dashboard', () => {
+test.describe('Harx — new-tab dashboard', () => {
   test('shows five cards with honest empty states on a fresh profile', async () => {
     const { app, page } = await launch();
     for (const id of ['weather', 'tasks', 'week', 'secure', 'top']) await expect(page.getByTestId(`dash-${id}`)).toBeVisible();
@@ -269,7 +269,7 @@ test.describe('Aura — new-tab dashboard', () => {
   });
 });
 
-test.describe('Aura — accounts & profiles', () => {
+test.describe('Harx — accounts & profiles', () => {
   test('ordinary pages see a clean Chrome user agent (no Electron token)', async () => {
     const { app, page } = await launch();
     const address = page.getByTestId('address-bar');
@@ -283,7 +283,7 @@ test.describe('Aura — accounts & profiles', () => {
 
   test('Google sign-in pages get the real Electron identity; every other site gets the clean one', async () => {
     // A local HTTPS server stands in for Google: Chromium is told that accounts.google.com (and a look-alike)
-    // live on 127.0.0.1, so the request goes through Aura's real network path, headers and all.
+    // live on 127.0.0.1, so the request goes through Harx's real network path, headers and all.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-tls-'));
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
       '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' });
@@ -400,7 +400,7 @@ test.describe('Aura — accounts & profiles', () => {
     await app.close();
   });
 
-  test('the main process refuses webviews with a partition outside the Aura pattern', async () => {
+  test('the main process refuses webviews with a partition outside the Harx pattern', async () => {
     const { app, page } = await launch();
     await page.evaluate(() => {
       const wv = document.createElement('webview');
@@ -416,7 +416,7 @@ test.describe('Aura — accounts & profiles', () => {
   });
 });
 
-test.describe('Aura — style studio, palette & zen', () => {
+test.describe('Harx — style studio, palette & zen', () => {
   test('layout, corners and accent apply live and survive a restart', async () => {
     const { app, page, userData } = await launch();
     await page.getByTestId('btn-settings').click();
@@ -493,7 +493,7 @@ test.describe('Aura — style studio, palette & zen', () => {
   });
 });
 
-test.describe('Aura — email autofill (asks first)', () => {
+test.describe('Harx — email autofill (asks first)', () => {
   let server; let port; let dir;
   test.beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-tls-'));

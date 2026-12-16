@@ -1,4 +1,4 @@
-/* Aura theme registry.
+/* Harx theme registry.
  * Every visual decision for a theme lives here: window backdrop, glass recipe, text and accent
  * colours, font pairing, corner radius and the ambient effect drawn behind the chrome.
  * app.js maps these tokens onto CSS custom properties, so adding a theme is one object.

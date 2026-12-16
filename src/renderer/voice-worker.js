@@ -1,4 +1,4 @@
-/* Aura voice — speech-to-text worker.
+/* Harx voice — speech-to-text worker.
  * Runs OpenAI's Whisper (tiny, English) on this computer through transformers.js + WebAssembly, so what you
  * say never leaves the machine. The model (~40 MB) is fetched once through aura-res://hf and cached on disk.
  *
@@ -10,9 +10,9 @@
 let asr = null;
 let loading = null;
 
-// A short "previous text" prompt teaches Whisper the name: without it, "Hey Aura" often comes out as
-// "Hey, alright". It must stay short, or Whisper starts finding it in silence.
-const PROMPT_TEXT = 'Hey Aura.';
+// A short "previous text" prompt teaches Whisper the name: without it, "Hey Harx" often comes out as
+// "Hey Hawks" or "Hey hacks". It must stay short, or Whisper starts finding it in silence.
+const PROMPT_TEXT = 'Hey Harx.';
 let prompt = null;
 function promptIds() {
   if (!prompt) {
@@ -30,7 +30,7 @@ function load(model) {
       const { pipeline, env } = await import('aura-res://lib/transformers.js');
       env.allowLocalModels = false;
       // The library only fetches models from http(s) hosts, so give it a placeholder host and route every
-      // request for it to Aura's own model cache (aura-res://hf), which downloads from Hugging Face once.
+      // request for it to Harx's own model cache (aura-res://hf), which downloads from Hugging Face once.
       const HOST = 'https://models.aura.invalid/';
       env.remoteHost = HOST;
       const fetchFn = env.fetch || fetch;

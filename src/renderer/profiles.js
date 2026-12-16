@@ -1,4 +1,4 @@
-/* Aura profiles & accounts.
+/* Harx profiles & accounts.
  * A profile is a separate browser identity: its own cookie jar (so its own Google / Microsoft / any
  * mail login), bookmarks, history, theme and dashboard. Profiles live only on this computer.
  * Several profiles can be open at once, one per window.

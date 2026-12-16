@@ -1,4 +1,4 @@
-/* Aura command palette (Ctrl+K): one box to jump to any tab, bookmark, page you visited, theme,
+/* Harx command palette (Ctrl+K): one box to jump to any tab, bookmark, page you visited, theme,
  * profile or action. The app provides the items; this file owns the overlay and keyboard handling.
  */
 (function () {
