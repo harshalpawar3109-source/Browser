@@ -9,7 +9,7 @@
   const DAY = 86400000;
   const WEATHER_TTL = 20 * 60 * 1000;
 
-  let ctx = null; // { store, settings, navigate, openSettings, onWeather }
+  let ctx = null; // { store, settings, navigate, openSettings, onWeather, onAccentText, customize }
   let visits = [];
   let tasks = [];
   let weather = null; // { city, country, temp, code, isDay, wind, hourly: [{t, v}], hi, lo, fetched }
@@ -258,10 +258,10 @@
     return card('tasks', 'Focus', 'Today', tasks.length ? `${done}/${tasks.length} done` : null, body);
   }
 
-  function weekCard(stats) {
-    const W = 240; const H = 96; const base = H - 18; const top = 22;
+  function weekCard(stats, wide = false) {
+    const W = wide ? 520 : 240; const H = 96; const base = H - 18; const top = 22;
     const max = Math.max(1, ...stats.days.map((d) => d.count));
-    const slot = W / 7; const bw = 14;
+    const slot = W / 7; const bw = wide ? 22 : 14;
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', height: H, role: 'img', 'aria-label': `Pages visited per day, last 7 days: ${stats.days.map((d) => `${d.label} ${d.count}`).join(', ')}` });
     svg.append(s('line', { x1: 0, x2: W, y1: base + 0.5, y2: base + 0.5, stroke: 'var(--border)', 'stroke-width': 1 }));
     const cardEl = card('week', 'This week', 'Pages visited per day', `${stats.total} total`, h('div', { class: 'week-chart' }, svg));
@@ -331,15 +331,95 @@
     requestAnimationFrame(() => { renderQueued = false; render(); });
   }
 
+  const BUILDERS = {
+    weather: () => weatherCard(),
+    tasks: () => tasksCard(),
+    week: (stats, w) => weekCard(stats, w.size === 'wide'),
+    secure: (stats) => secureCard(stats),
+    top: (stats) => topCard(stats),
+  };
+
+  /** Applies the widget's saved look, size and colour to its card. */
+  function dress(cardEl, w) {
+    cardEl.classList.add(`look-${w.look}`);
+    if (w.size === 'wide') cardEl.classList.add('wide');
+    cardEl.dataset.look = w.look;
+    if (w.color) {
+      cardEl.style.setProperty('--accent', w.color);
+      cardEl.style.setProperty('--on-accent', ctx.onAccentText(w.color));
+      cardEl.style.setProperty('--glow', `color-mix(in srgb, ${w.color} 45%, transparent)`);
+    }
+  }
+
+  /** In edit mode each shown card gets a handle and a Hide button, and can be dragged onto another. */
+  function editChrome(cardEl, w) {
+    const Home = window.AuraHome;
+    const name = Home.meta(w.id).name;
+    cardEl.classList.add('editing');
+    if (Home.selected() === w.id) cardEl.classList.add('selected');
+    cardEl.setAttribute('draggable', 'true');
+    cardEl.setAttribute('aria-label', `${name} widget. Drag to move, or click to change its look.`);
+    cardEl.addEventListener('click', () => Home.select(w.id));
+    Home.wireCardDrag(cardEl, w.id);
+    cardEl.append(h('div', { class: 'dash-edit' }, [
+      h('span', { class: 'dash-grip', 'aria-hidden': 'true' }),
+      h('button', {
+        class: 'dash-edit-btn',
+        'data-testid': `dash-${w.id}-toggle`,
+        text: 'Hide',
+        'aria-label': `Hide ${name}`,
+        onclick: (e) => { e.stopPropagation(); Home.hide(w.id); },
+      }),
+    ]));
+  }
+
+  /** Hidden widgets wait in a tray under the grid while editing, so the grid above is exactly the result. */
+  function hiddenTray(hidden) {
+    const Home = window.AuraHome;
+    return h('div', { class: 'dash-tray', 'data-testid': 'dash-hidden-tray' }, [
+      h('span', { class: 'dash-tray-label', text: 'Hidden' }),
+      ...hidden.map((w) => h('button', {
+        class: 'dash-tray-chip',
+        'data-testid': `dash-${w.id}-toggle`,
+        'aria-label': `Show ${Home.meta(w.id).name}`,
+        onclick: () => Home.show(w.id),
+      }, [h('span', { text: Home.meta(w.id).name }), h('b', { text: 'Show' })])),
+    ]);
+  }
+
   function render() {
     const root = document.getElementById('nt-dash');
     if (!root || !ctx) return;
     root.hidden = !ctx.settings.dashboard;
     document.getElementById('newtab').classList.toggle('with-dash', !!ctx.settings.dashboard);
     if (!ctx.settings.dashboard) return;
+    const Home = window.AuraHome;
+    const editing = Home.editing();
     const focused = document.activeElement && document.activeElement.dataset.testid === 'dash-task-input' ? document.activeElement.value : null;
     const stats = weekStats();
-    root.replaceChildren(weatherCard(), tasksCard(), weekCard(stats), secureCard(stats), topCard(stats));
+    const shown = Home.widgets().filter((w) => w.on);
+    const hidden = Home.widgets().filter((w) => !w.on);
+    const cards = shown.map((w) => {
+      const cardEl = BUILDERS[w.id](stats, w);
+      dress(cardEl, w);
+      if (editing) editChrome(cardEl, w);
+      return cardEl;
+    });
+    // Columns follow what is shown, so two widgets don't sit in a five-column grid.
+    const span = Math.max(1, shown.reduce((n, w) => n + (w.size === 'wide' ? 2 : 1), 0));
+    root.style.setProperty('--cols-lg', String(Math.min(5, span)));
+    root.style.setProperty('--cols-md', String(Math.min(3, span)));
+    root.style.setProperty('--cols-sm', String(Math.min(2, span)));
+    root.classList.toggle('editing', editing);
+    const extra = [];
+    if (!cards.length) {
+      extra.push(h('div', { class: 'dash-none', 'data-testid': 'dash-none' }, [
+        h('p', { text: editing ? 'Every widget is hidden. Show one below.' : 'Every widget is hidden.' }),
+        editing ? null : h('button', { class: 'dash-link', text: 'Customize home', onclick: () => ctx.customize() }),
+      ]));
+    }
+    if (editing && hidden.length) extra.push(hiddenTray(hidden));
+    root.replaceChildren(...cards, ...extra);
     if (focused !== null) {
       const el = root.querySelector('[data-testid="dash-task-input"]');
       if (el) { el.value = focused; el.focus(); }

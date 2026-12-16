@@ -149,6 +149,8 @@
   }
 
   window.AuraStyle = {
+    ACCENTS,
+    onAccentText,
     DEFAULTS: { layout: 'top', density: 'comfortable', corners: 'theme', blur: 22, accent: '', zen: false, sound: false, volume: 0.4 },
     init,
     afterTheme,

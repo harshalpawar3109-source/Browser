@@ -58,6 +58,7 @@
       <div id="fillbar" data-testid="fillbar" hidden></div>
 
       <section id="newtab" data-testid="newtab" aria-label="New tab">
+        <button class="nt-customize" id="nt-customize" data-testid="nt-customize" title="Customize home: widgets, their look and order" aria-label="Customize home"></button>
         <div class="nt-inner">
           <p class="nt-greeting" id="nt-greeting" data-testid="nt-greeting"></p>
           <h1 class="nt-clock" id="nt-clock" data-testid="nt-clock">--:--</h1>
@@ -144,6 +145,7 @@
       <div class="seg" role="tablist">
         <button class="seg-btn active" data-pane="themes" data-testid="drawer-tab-themes" role="tab">Themes</button>
         <button class="seg-btn" data-pane="style" data-testid="drawer-tab-style" role="tab">Style</button>
+        <button class="seg-btn" data-pane="home" data-testid="drawer-tab-home" role="tab">Home</button>
         <button class="seg-btn" data-pane="accounts" data-testid="drawer-tab-accounts" role="tab">Accounts</button>
         <button class="seg-btn" data-pane="settings" data-testid="drawer-tab-settings" role="tab">Settings</button>
       </div>
@@ -156,6 +158,7 @@
     </div>
 
     <div class="drawer-pane" data-pane="style" id="pane-style" data-testid="pane-style" hidden></div>
+    <div class="drawer-pane" data-pane="home" id="pane-home" data-testid="pane-home" hidden></div>
     <div class="drawer-pane" data-pane="accounts" id="pane-accounts" data-testid="pane-accounts" hidden></div>
 
     <div class="drawer-pane" data-pane="settings" id="pane-settings" hidden>
@@ -235,6 +238,7 @@
   <script src="icons.js"></script>
   <script src="themes.js"></script>
   <script src="effects.js"></script>
+  <script src="home.js"></script>
   <script src="dashboard.js"></script>
   <script src="sound.js"></script>
   <script src="style.js"></script>

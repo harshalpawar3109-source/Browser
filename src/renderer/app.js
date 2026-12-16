@@ -15,6 +15,7 @@
   const Voice = window.AuraVoice;
   const Palette = window.AuraPalette;
   const Autofill = window.AuraAutofill;
+  const Home = window.AuraHome;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
@@ -142,6 +143,7 @@
     $('#btn-reload').innerHTML = Icons.reload;
     $('#btn-home').innerHTML = Icons.home;
     $('#btn-settings').innerHTML = Icons.settings;
+    $('#nt-customize').innerHTML = `${Icons.pencil}<span>Customize</span>`;
     $('#win-min').innerHTML = Icons.minimize;
     $('#win-max').innerHTML = Icons.maximize;
     $('#win-close').innerHTML = Icons.close;
@@ -267,6 +269,7 @@
     renderTabs();
     updateChrome();
     saveSession();
+    if (Home.editing()) Home.renderPane(); // its "open a new tab to see changes" note depends on the tab
     // Leave focus in the assistant when it opened the tab, so the next typed command isn't lost.
     const inAssistant = () => !!(document.activeElement && document.activeElement.closest('#ai-panel'));
     if (tab.url === NEWTAB) requestAnimationFrame(() => { if (!inAssistant()) $('#address').focus(); });
@@ -712,6 +715,7 @@
   }
 
   function wireNewTab() {
+    $('#nt-customize').addEventListener('click', () => (drawerOpen() && Home.editing() ? closeDrawer() : customizeHome()));
     $('#nt-search').addEventListener('submit', (e) => {
       e.preventDefault();
       const q = $('#nt-query').value;
@@ -861,16 +865,23 @@
   function openDrawer(pane = 'themes') {
     $('#drawer').classList.add('open');
     $('#drawer').setAttribute('aria-hidden', 'false');
-    $('#scrim').hidden = false;
-    $$('.drawer-head .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.pane === pane));
+    // The Home pane edits the new tab live, so the page stays undimmed and usable beside it.
+    $('#scrim').hidden = pane === 'home';
+    $$('.drawer-head .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pane === pane);
+      b.setAttribute('aria-selected', String(b.dataset.pane === pane));
+    });
     $$('.drawer-pane').forEach((p) => { p.hidden = p.dataset.pane !== pane; });
     if (pane === 'accounts') renderAccounts(); // profiles and autofill choices may have changed since
+    Home.setEditing(pane === 'home');
   }
   function closeDrawer() {
     $('#drawer').classList.remove('open');
     $('#drawer').setAttribute('aria-hidden', 'true');
     $('#scrim').hidden = true;
+    Home.setEditing(false);
   }
+  const customizeHome = () => openDrawer('home');
   const drawerOpen = () => $('#drawer').classList.contains('open');
 
   function applyFxPlacement() {
@@ -922,7 +933,7 @@
     });
     $('#set-overpages').addEventListener('change', (e) => { settings.overPages = e.target.checked; saveSettings(); applyFxPlacement(); });
     $('#set-bookmarks').addEventListener('change', (e) => { settings.bookmarksBar = e.target.checked; saveSettings(); renderBookmarks(); });
-    $('#set-dashboard').addEventListener('change', (e) => { settings.dashboard = e.target.checked; saveSettings(); Dashboard.render(); });
+    $('#set-dashboard').addEventListener('change', (e) => { settings.dashboard = e.target.checked; saveSettings(); Dashboard.render(); Home.renderPane(); });
     $('#set-city').addEventListener('change', (e) => {
       settings.city = e.target.value.trim();
       saveSettings();
@@ -1028,6 +1039,7 @@
       case 'next-tab': cycleTab(1); break;
       case 'prev-tab': cycleTab(-1); break;
       case 'themes': drawerOpen() ? closeDrawer() : openDrawer('themes'); break;
+      case 'customize-home': customizeHome(); break;
       case 'palette': closeDrawer(); Palette.toggle(); break;
       case 'zen': Style.toggleZen(); break;
       case 'assistant': Assistant.toggle(); break;
@@ -1274,6 +1286,7 @@
     action(settings.layout === 'vertical' ? 'Tabs on top' : 'Vertical tabs', 'Layout', () => Style.setLayout(settings.layout === 'vertical' ? 'top' : 'vertical'), 'sidebar layout');
     action('Theme gallery', 'Ctrl Shift K', () => openDrawer('themes'), 'themes look');
     action('Style studio', 'Layout, corners, accent, sound', () => openDrawer('style'), 'customize appearance');
+    action('Customize home', 'Widgets, their look and order', customizeHome, 'new tab home screen widgets dashboard edit layout');
     action('Add an account', 'Google, Microsoft, any email', () => { openDrawer('accounts'); }, 'sign in login gmail outlook profile');
     action('Settings', '', () => openDrawer('settings'), 'preferences options');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
@@ -1295,6 +1308,14 @@
     Effects.init($('#fx'));
     renderThemeGallery();
     Style.init({ settings, save: saveSettings, reapplyTheme: () => applyTheme(currentTheme.id), toast });
+    Home.init({
+      settings,
+      save: saveSettings,
+      colors: Style.ACCENTS,
+      toast,
+      isNewTab: () => { const t = activeTab(); return !!t && t.url === NEWTAB; },
+      render: () => Dashboard.render(),
+    });
     applyTheme(effectiveThemeId());
     applyFxPlacement();
     wireOmnibox();
@@ -1344,6 +1365,8 @@
       settings,
       navigate: (url) => navigate(url),
       openSettings,
+      onAccentText: Style.onAccentText,
+      customize: () => customizeHome(),
       onWeather: () => {
         if (settings.auto !== 'weather') return;
         const id = effectiveThemeId();
@@ -1374,6 +1397,14 @@
     effect: () => Effects.type,
     profile: () => ({ ...Profiles.current(), partition: Profiles.partition }),
     toUrl,
+    home: {
+      widgets: () => Home.widgets().map((w) => ({ ...w })),
+      sections: () => ({ ...settings.home.sections, widgets: !!settings.dashboard }),
+      set: (id, patch) => Home.setWidget(id, patch),
+      setSection: (id, on) => Home.setSection(id, on),
+      editing: () => Home.editing(),
+      normalize: (raw) => Home.normalize(raw),
+    },
     assistant: { parseQuick: Assistant.parseQuick, ask: Assistant.ask, isOpen: Assistant.isOpen },
     voice: { heard: Voice.heard, state: Voice.state, transcribe: Voice.transcribe, utterance: Voice.utterance },
   };

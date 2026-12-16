@@ -165,6 +165,20 @@ Frosted cards that pick up the current theme:
 Everything starts empty and fills in from your own browsing; nothing is invented. (The screenshots use sample data.)
 Turn it off in Settings → *New-tab dashboard*.
 
+### Customize home
+
+Press **Customize** (top right of the new tab), or find *Customize home* in the Ctrl+K palette. The new tab
+shrinks to sit beside the editor, laid out exactly as it will look, so every change shows as you make it.
+
+- **Show or hide** the clock and greeting, search box, quick links, widgets and theme strip.
+- **Arrange widgets:** drag a card onto another, drag rows in the list, or use the arrow buttons. Hidden
+  widgets wait in a tray under the grid, with a *Show* button each.
+- **Give each widget its own look:** *Frosted* (the original glass), *Solid*, *Outline*, *Glow* or *Bare*;
+  *Standard* or *Wide* (two columns); and its own colour, or the theme's. One click puts a look on every widget.
+- **Reset home** puts everything back. Your layout is saved and survives restarts and theme changes.
+
+![Customize home](docs/screenshots/customize-home.png)
+
 ## Browser features
 
 Tabs (drag to reorder, middle-click to close, reopen closed tabs), a smart address bar (URL vs search detection,
@@ -233,7 +247,7 @@ release. Open the Releases page, check it, and press **Publish release**.
 
 ## Tests
 
-The suite drives the real Electron app with Playwright: 48 checks (one, real voice, is opt-in).
+The suite drives the real Electron app with Playwright: 60 checks (one, real voice, is opt-in).
 
 - **Core:** boot, all 12 themes and their effects, theme persistence, and the automatic modes.
 - **Browsing:** address-bar parsing (positive, negative and boundary inputs), tabs and shortcuts, bookmarks, the
@@ -245,6 +259,11 @@ The suite drives the real Electron app with Playwright: 48 checks (one, real voi
   *Not here* are remembered, *Forget* undoes a choice, and nothing is offered on insecure pages, pages without an
   email box, or when the feature is off.
 - **Style:** Style Studio settings surviving a restart, the Ctrl+K palette, Zen mode and the ambient-sound mapping.
+- **Customize home:** opening and closing the editor (button, Esc, palette), hiding and showing widgets from
+  the list, the card and the tray, a way back when every widget is hidden, reordering by arrows (stopping at
+  both ends) and by drag and drop, looks, sizes and colours on the card, every look on light, dark and neon
+  themes, hiding each section, the layout surviving a restart, Reset, and refusing bad input: unknown widgets
+  and looks, non-hex colours, a `__proto__` id, and a damaged saved layout.
 - **Assistant:** the panel and shortcuts; offline quick commands (what they understand, and what they must leave
   to the AI); API-key and settings validation in the main process (malformed keys, non-string input, non-local
   Ollama addresses, unsafe model names, over-long questions); the full Claude tool loop against a local
@@ -286,6 +305,7 @@ src/main/preload.js     the small, typed bridge the UI is allowed to use
 src/renderer/themes.js  every theme as one object of design tokens (+ season/time/weather mapping)
 src/renderer/effects.js the ambient canvas engine (one particle system per theme)
 src/renderer/dashboard.js new-tab cards, visit stats, Open-Meteo weather
+src/renderer/home.js    Customize home: sections, widget order, looks, sizes, colours, edit mode
 src/renderer/profiles.js  accounts → profiles (own storage prefix + own cookie partition per profile)
 src/renderer/style.js   Style Studio: layout, density, corners, frost, accent, zen
 src/renderer/sound.js   live Web Audio soundscapes, one per effect
