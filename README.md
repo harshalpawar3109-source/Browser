@@ -367,6 +367,17 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
   Note: location needs a Google location key to return a position in Electron-based browsers, so Allow
   may still end with "position unavailable" until a key is added.
 
+- **Reader view** (book-page button, **Ctrl+Alt+R**, or *Reader view* in Ctrl K): shows the page's article in a calm
+  column without menus and ads, with reading time, text size (14–28 px), serif or sans-serif, and light, sepia, dark
+  or *match the theme*. Your choices are kept (also under Settings → Appearance). Esc or *Back to page* returns.
+  The article is shown in a separate view that cannot run scripts or reach Harx, and links in it open as tabs.
+  A page that is not an article says so. It is read on your computer with Mozilla's Readability; nothing is sent anywhere.
+- **Split view** (the two-panes button, **Ctrl+Alt+S**, or *Split view* / *Split with …* in Ctrl K): puts a New Tab
+  beside the page you are on, or beside any open tab. Click a pane to use it; the address bar, back/forward and
+  shortcuts follow it. Drag the divider (20–80%), use the arrow keys on it, or double-click to centre it. Switching
+  to another tab hides the pair and coming back restores it; closing either tab ends the split. Tabs in a split
+  never go to sleep. It is not kept across restarts.
+
 The research behind it, and what is still on the list, is in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Privacy

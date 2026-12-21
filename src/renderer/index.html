@@ -38,6 +38,8 @@
         <input id="address" data-testid="address-bar" type="text" spellcheck="false" autocomplete="off"
                placeholder="Search or enter address" aria-label="Address and search bar" />
         <span id="zoom-badge" class="zoom-badge" data-testid="zoom-badge" hidden></span>
+        <button class="icon-btn small" id="btn-split" data-testid="btn-split" title="Split view (Ctrl+Alt+S)" aria-label="Split view" aria-pressed="false"></button>
+        <button class="icon-btn small" id="btn-reader" data-testid="btn-reader" title="Reader view (Ctrl+Alt+R)" aria-label="Reader view" aria-pressed="false"></button>
         <button class="icon-btn small" id="btn-bookmark" data-testid="btn-bookmark" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page"></button>
         <ul id="suggestions" role="listbox" data-testid="suggestions" hidden></ul>
       </div>
@@ -58,6 +60,31 @@
 
     <main id="stage" data-testid="stage">
       <div id="views"></div>
+      <div id="split-ind" data-testid="split-indicator" hidden aria-hidden="true"></div>
+      <div id="split-divider" data-testid="split-divider" role="separator" aria-orientation="vertical" aria-label="Resize split view" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize, double-click to reset" hidden></div>
+      <section id="reader" data-testid="reader" aria-label="Reader view" hidden>
+        <div id="reader-bar" data-testid="reader-bar">
+          <button class="rd-back" id="reader-back" data-testid="reader-back" title="Back to the page (Esc)">← Back to page</button>
+          <div class="rd-meta">
+            <strong id="reader-title" data-testid="reader-title"></strong>
+            <span><span id="reader-site" data-testid="reader-site"></span> · <span id="reader-time" data-testid="reader-time"></span></span>
+          </div>
+          <div class="rd-tools" role="toolbar" aria-label="Reading options">
+            <button class="rd-btn" id="reader-smaller" data-testid="reader-smaller" title="Smaller text" aria-label="Smaller text">A−</button>
+            <span class="rd-size" id="reader-size" data-testid="reader-size"></span>
+            <button class="rd-btn" id="reader-bigger" data-testid="reader-bigger" title="Larger text" aria-label="Larger text">A+</button>
+            <span class="rd-sep"></span>
+            <button class="rd-btn rd-serif" id="reader-font-serif" data-testid="reader-font-serif" aria-pressed="false" title="Serif">Aa</button>
+            <button class="rd-btn rd-sans" id="reader-font-sans" data-testid="reader-font-sans" aria-pressed="false" title="Sans-serif">Aa</button>
+            <span class="rd-sep"></span>
+            <button class="rd-tone" id="reader-tone-match" data-testid="reader-tone-match" aria-pressed="false" title="Match the theme" aria-label="Match the theme"></button>
+            <button class="rd-tone" id="reader-tone-light" data-testid="reader-tone-light" aria-pressed="false" title="Light" aria-label="Light"></button>
+            <button class="rd-tone" id="reader-tone-sepia" data-testid="reader-tone-sepia" aria-pressed="false" title="Sepia" aria-label="Sepia"></button>
+            <button class="rd-tone" id="reader-tone-dark" data-testid="reader-tone-dark" aria-pressed="false" title="Dark" aria-label="Dark"></button>
+          </div>
+        </div>
+        <div id="reader-body"></div>
+      </section>
       <div id="fillbar" data-testid="fillbar" hidden></div>
 
       <section id="newtab" data-testid="newtab" aria-label="New tab">
@@ -266,6 +293,7 @@
   <script src="effects.js"></script>
   <script src="home.js"></script>
   <script src="downloads.js"></script>
+  <script src="reader.js"></script>
   <script src="sleep.js"></script>
   <script src="settings-page.js"></script>
   <script src="dashboard.js"></script>

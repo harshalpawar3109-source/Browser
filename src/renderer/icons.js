@@ -21,6 +21,8 @@
     starFilled: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.8l-5.1 2.6 1-5.6-4.1-4 5.7-.8z"/></svg>`,
     palette: wrap('<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7h2.2a3.7 3.7 0 0 0 3.7-3.7C20.5 6.9 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11" r="1.1"/><circle cx="10" cy="7.4" r="1.1"/><circle cx="14.4" cy="7.4" r="1.1"/>'),
     settings: wrap('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+    split: wrap('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M12 5v14"/>'),
+    reader: wrap('<path d="M6.5 4h8l3.5 3.5V20h-11.5z"/><path d="M9 11h6.5M9 14h6.5M9 17h4"/>'),
     download: wrap('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>'),
     pause: wrap('<path d="M9 6v12M15 6v12"/>'),
     play: wrap('<path d="M8 5.5v13l10-6.5z"/>'),

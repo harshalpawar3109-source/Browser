@@ -1970,3 +1970,58 @@ body.home-editing #newtab {
 .dl-empty[hidden] { display: none; }
 .sp-folder { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sp-path { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--field); border: 1px solid var(--border); user-select: text; word-break: break-all; }
+
+/* ------------------------------------------------------------------ reader view */
+#reader { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: var(--bg); }
+#reader[hidden] { display: none; }
+#reader-bar {
+  display: flex; align-items: center; gap: 14px; padding: 8px 12px;
+  background: color-mix(in srgb, var(--bg) 92%, #fff 8%); border-bottom: 1px solid var(--border); color: var(--text);
+}
+.rd-back, .rd-btn {
+  appearance: none; border: 1px solid var(--border); background: transparent; color: var(--text);
+  border-radius: var(--radius-sm); padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.rd-back:hover, .rd-btn:hover:not(:disabled) { background: var(--glass-hi); }
+.rd-btn:disabled { opacity: 0.4; cursor: default; }
+.rd-btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.rd-serif { font-family: Georgia, serif; }
+.rd-sans { font-family: system-ui, sans-serif; }
+.rd-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.rd-meta strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-meta span { font-size: 11.5px; color: var(--dim); }
+.rd-tools { display: flex; align-items: center; gap: 6px; }
+.rd-size { min-width: 38px; text-align: center; font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.rd-sep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
+.rd-tone { appearance: none; border: 2px solid transparent; background: transparent; padding: 2px; border-radius: 50%; cursor: pointer; display: inline-flex; }
+.rd-tone[aria-pressed='true'] { border-color: var(--accent); }
+.rt { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(128, 128, 128, 0.6); display: block; }
+.rt-match { background: linear-gradient(135deg, #fff 50%, #17181c 50%); }
+.rt-light { background: #fff; }
+.rt-sepia { background: #f4ecd8; }
+.rt-dark { background: #17181c; }
+#reader-body { position: relative; flex: 1; min-height: 0; }
+#reader-body webview { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
+@media (max-width: 760px) { .rd-meta { display: none; } #reader-bar { flex-wrap: wrap; } }
+
+/* ------------------------------------------------------------------ split view */
+#views.split webview.pane-a { inset: 0 auto 0 0; width: calc(var(--split, 50%) - 4px); }
+#views.split webview.pane-b { inset: 0 0 0 auto; width: calc(100% - var(--split, 50%) - 4px); }
+#split-divider {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--split, 50%) - 4px); width: 8px; z-index: 4;
+  cursor: col-resize; background: color-mix(in srgb, var(--bg) 70%, var(--accent) 30%); border: 0; outline: none;
+  transition: background var(--fast, 120ms) ease;
+}
+#split-divider::after { content: ''; position: absolute; top: 50%; left: 2px; width: 4px; height: 36px; transform: translateY(-50%); border-radius: 2px; background: color-mix(in srgb, var(--text) 45%, transparent); }
+#split-divider:hover, #split-divider:focus-visible, body.split-dragging #split-divider { background: var(--accent); }
+#split-divider[hidden], #split-ind[hidden] { display: none; }
+/* A thin accent line over the pane that has the address bar. */
+#split-ind { position: absolute; top: 0; height: 2px; z-index: 5; background: var(--accent); pointer-events: none; transition: left 160ms var(--ease), width 160ms var(--ease); }
+#stage[data-active-pane='a'] #split-ind { left: 0; width: calc(var(--split, 50%) - 4px); }
+#stage[data-active-pane='b'] #split-ind { left: calc(var(--split, 50%) + 4px); right: 0; }
+body.split-dragging #views webview { pointer-events: none; }
+body.split-dragging { cursor: col-resize; user-select: none; }
+/* The New Tab page as one half of a split. */
+#stage[data-newtab-pane='a'] #newtab { right: auto; width: calc(var(--split, 50%) - 4px); }
+#stage[data-newtab-pane='b'] #newtab { left: calc(var(--split, 50%) + 4px); }
+.tab.in-split::before { content: ''; position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; border-radius: 1px; background: var(--accent); opacity: 0.7; }

@@ -37,6 +37,8 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 | Clear data on exit | Chrome, Firefox | "Clear history and site data when Harx starts" (runs at the next start, before tabs open) |
 | Sleep unused tabs (Memory Saver) | Chrome | Performance section: on by default, after 30 min, never-sleep site list, "Sleep other tabs now" |
 | Download manager with progress, pause/resume, safe names, warning for risky files | Chrome, Safari | Toolbar button + panel, Settings → Downloads (folder, ask each time) |
+| Reader view: clean article, size / font / colour (match theme, light, sepia, dark), reading time | Safari, Chrome, Firefox | Toolbar button, Ctrl+Alt+R, palette; Settings → Appearance. Article shown in an isolated, script-free view |
+| Split view: two tabs side by side with a draggable divider | Safari, Edge, Vivaldi | Toolbar button, Ctrl+Alt+S, palette ("Split with …"); the pane you click owns the address bar |
 | Default page zoom | Chrome, Safari | New tabs open at the chosen size |
 | History in address-bar suggestions can be turned off | Chrome | "Suggest from my history" |
 | Make default browser | all | Opens Windows Default apps (Windows only) |
@@ -44,12 +46,11 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 
 ## Not done yet (candidates, roughly by value)
 
-1. **Reader mode** for any article, and **split view** (two pages side by side).
-2. **Tab groups** and a **Private window** that leaves no trace.
-3. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
-4. **Translate page** (could use Harx's own brain, no cloud).
-5. **Password manager** with a master password.
-6. **Per-site zoom memory** and spell-check language choice.
+1. **Tab groups** and a **Private window** that leaves no trace.
+2. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
+3. **Translate page** (could use Harx's own brain, no cloud).
+4. **Password manager** with a master password.
+5. **Per-site zoom memory** and spell-check language choice.
 
 ## Sources
 

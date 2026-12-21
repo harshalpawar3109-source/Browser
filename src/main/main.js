@@ -73,6 +73,8 @@ registerResourceScheme(); // before 'ready'
 
 const isMac = process.platform === 'darwin';
 const PARTITION_RE = /^persist:aura(-[a-z0-9]{4,40})?$/;
+// Reader view shows an article in a throw-away, in-memory session (no cookies, no logins, no scripts).
+const READER_PARTITION = 'harx-reader';
 const PROFILE_RE = /^[a-z0-9]{4,40}$|^default$/;
 
 // Harx is a Chromium browser, so on ordinary sites it identifies as Chrome (like Brave or Vivaldi do)
@@ -127,6 +129,10 @@ PAGE_SHORTCUTS['ctrl+k'] = 'palette';
 PAGE_SHORTCUTS['ctrl+shift+z'] = 'zen';
 PAGE_SHORTCUTS['ctrl+j'] = 'assistant';
 PAGE_SHORTCUTS['ctrl+,'] = 'settings';
+PAGE_SHORTCUTS['ctrl+alt+r'] = 'reader';
+PAGE_SHORTCUTS['ctrl+alt+s'] = 'split';
+PAGE_SHORTCUTS['ctrl+alt+ß'] = 'split'; // macOS types ß for Option+S
+PAGE_SHORTCUTS['ctrl+alt+®'] = 'reader'; // macOS types ® for Option+R
 PAGE_SHORTCUTS['ctrl+shift+ '] = 'talk';
 
 function acceleratorFor(input) {
@@ -192,8 +198,13 @@ function createWindow({ profile, url } = {}) {
 app.on('web-contents-created', (_event, contents) => {
   // Harden every <webview> before it attaches: no node, no custom preload, only web protocols.
   contents.on('will-attach-webview', (event, webPreferences, params) => {
-    if (!PARTITION_RE.test(params.partition || '')) {
+    const reader = params.partition === READER_PARTITION;
+    if (!reader && !PARTITION_RE.test(params.partition || '')) {
       event.preventDefault(); // only Harx's own profile sessions may host pages
+      return;
+    }
+    if (reader && !/^data:text\/html/i.test(params.src || '')) {
+      event.preventDefault(); // the reader session only ever shows the article document built by the browser
       return;
     }
     delete webPreferences.preload;
@@ -232,6 +243,15 @@ app.on('web-contents-created', (_event, contents) => {
       if (!contents.isDestroyed()) contents.loadURL(target);
     });
   });
+
+  // Tell the window which page just got the keyboard focus, so split view can move the address bar to that pane.
+  const tellFocus = () => {
+    const host = contents.hostWebContents && BrowserWindow.fromWebContents(contents.hostWebContents);
+    if (host && !host.isDestroyed()) host.webContents.send('browser:view-focus', contents.id);
+  };
+  contents.on('focus', tellFocus);
+  // A click is the clearest sign of which pane is in use (it works even when the window itself has no focus).
+  contents.on('before-mouse-event', (_e, mouse) => { if (mouse.type === 'mouseDown') tellFocus(); });
 
   // Pop-ups / target=_blank open as a new Harx tab instead of a bare window.
   contents.setWindowOpenHandler(({ url }) => {

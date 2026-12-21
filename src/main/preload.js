@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('aura', {
   newWindow: (profile, url) => ipcRenderer.send('win:new', { profile, url }),
   onWindowState: (fn) => ipcRenderer.on('win:state', (_e, state) => fn(state)),
   onOpenTab: (fn) => ipcRenderer.on('browser:open-tab', (_e, url) => fn(url)),
+  onViewFocus: (fn) => ipcRenderer.on('browser:view-focus', (_e, id) => fn(id)),
   onCommand: (fn) => ipcRenderer.on('browser:command', (_e, cmd) => fn(cmd)),
   // The assistant: Harx's own brain on this computer (or the user's Ollama). No keys, no accounts.
   ai: {

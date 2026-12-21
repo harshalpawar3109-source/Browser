@@ -19,6 +19,7 @@
   const SettingsPage = window.AuraSettingsPage;
   const Sleep = window.AuraSleep;
   const Downloads = window.AuraDownloads;
+  const Reader = window.AuraReader;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
@@ -71,6 +72,9 @@
     sleepTabs: true, // put tabs you have not used for a while to sleep
     sleepAfter: 30, // minutes
     sleepNever: '', // sites that never sleep, one per line
+    readerSize: 19, // Reader view: text size in px (14-28)
+    readerFont: 'serif', // 'serif' | 'sans'
+    readerTone: 'match', // 'match' | 'light' | 'sepia' | 'dark'
     ...window.AuraStyle.DEFAULTS,
   };
   const DEFAULT_LINKS = [
@@ -148,6 +152,8 @@
   /* ------------------------------------------------------------ static icons */
   function paintIcons() {
     $('#btn-new-tab').innerHTML = Icons.plus;
+    $('#btn-reader').innerHTML = Icons.reader;
+    $('#btn-split').innerHTML = Icons.split;
     $('#btn-back').innerHTML = Icons.back;
     $('#btn-forward').innerHTML = Icons.forward;
     $('#btn-reload').innerHTML = Icons.reload;
@@ -208,6 +214,7 @@
     $('#views').appendChild(wv);
     tab.view = wv;
     tab.ready = false;
+    applyViewVisibility();
   }
 
   function unmountView(tab) {
@@ -243,7 +250,7 @@
       renderTabs();
       if (isActive()) updateChrome();
     };
-    wv.addEventListener('did-navigate', (e) => { tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
+    wv.addEventListener('did-navigate', (e) => { if (Reader.tabId() === tab.id) Reader.close(); tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
     wv.addEventListener('did-navigate-in-page', onNavigate);
     wv.addEventListener('page-title-updated', (e) => {
       tab.title = e.title || hostOf(tab.url);
@@ -277,9 +284,10 @@
     const before = activeTab();
     if (before) before.lastActive = Date.now();
     tab.lastActive = Date.now();
+    if (Reader.isOpen() && Reader.tabId() !== id) Reader.close(); // the reader belongs to one page
     activeId = id;
     if (tab.sleeping) wakeTab(tab);
-    for (const t of tabs) if (t.view) t.view.classList.toggle('hidden', t.id !== id);
+    applyViewVisibility();
     closeFind();
     Autofill.hide();
     renderTabs();
@@ -296,6 +304,8 @@
     const idx = tabs.findIndex((t) => t.id === id);
     if (idx < 0) return;
     const [tab] = tabs.splice(idx, 1);
+    if (Reader.tabId() === tab.id) Reader.close();
+    if (paneOf(tab.id)) split = null;
     if (tab.url !== NEWTAB) closedTabs.push({ url: tab.url, index: idx });
     if (closedTabs.length > 25) closedTabs.shift();
     unmountView(tab);
@@ -306,6 +316,111 @@
     if (id === activeId) activateTab(tabs[Math.min(idx, tabs.length - 1)].id);
     else renderTabs();
     saveSession();
+  }
+
+  /* ------------------------------------------------------------ split view */
+  // Two tabs side by side. `split` is the pair; it shows while either of them is the active tab and sits quietly in
+  // the background when some other tab is active. Closing either tab ends it. It is not kept across restarts.
+  let split = null; // { a, b, ratio } tab ids; ratio is the left pane's share, 0.2 to 0.8
+  const SPLIT_MIN = 0.2;
+  const SPLIT_MAX = 0.8;
+  const clampRatio = (r) => Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, Number.isFinite(r) ? r : 0.5));
+  const splitShowing = () => !!split && (split.a === activeId || split.b === activeId);
+  const paneOf = (id) => (!split ? null : split.a === id ? 'a' : split.b === id ? 'b' : null);
+
+  /** Which views are on screen: the active tab, plus its split partner when it has one. */
+  function applyViewVisibility() {
+    const showing = splitShowing();
+    for (const t of tabs) {
+      if (!t.view) continue;
+      const pane = showing ? paneOf(t.id) : null;
+      t.view.classList.toggle('hidden', t.id !== activeId && !pane);
+      t.view.classList.toggle('pane-a', pane === 'a');
+      t.view.classList.toggle('pane-b', pane === 'b');
+    }
+    const views = $('#views');
+    views.classList.toggle('split', showing);
+    if (showing) $('#stage').style.setProperty('--split', `${(split.ratio * 100).toFixed(2)}%`);
+    $('#split-divider').hidden = !showing;
+    $('#split-ind').hidden = !showing;
+    $('#stage').dataset.activePane = showing ? paneOf(activeId) : '';
+    if (showing) {
+      const d = $('#split-divider');
+      d.setAttribute('aria-valuenow', String(Math.round(split.ratio * 100)));
+    }
+  }
+
+  /** Start a split between the active tab (left) and `otherId`, or a fresh New Tab when none is given. */
+  function enterSplit(otherId) {
+    const here = activeTab();
+    if (!here) return null;
+    if (splitShowing() && otherId == null) { exitSplit(); return null; } // the button toggles
+    let other = otherId != null ? tabs.find((t) => t.id === otherId) : null;
+    if (other && other.id === here.id) other = null;
+    if (!other) other = createTab(NEWTAB, { activate: false, index: tabs.indexOf(here) + 1 });
+    if (other.sleeping) wakeTab(other);
+    split = { a: here.id, b: other.id, ratio: 0.5 };
+    applyViewVisibility();
+    renderTabs();
+    updateChrome();
+    // The new pane is the one they will want to type into.
+    if (other.url === NEWTAB) activateTab(other.id);
+    return { a: split.a, b: split.b };
+  }
+
+  function exitSplit() {
+    if (!split) return;
+    split = null;
+    applyViewVisibility();
+    renderTabs();
+    updateChrome();
+  }
+
+  function setSplitRatio(r) {
+    if (!split) return;
+    split.ratio = clampRatio(r);
+    applyViewVisibility();
+  }
+
+  /** Clicking into the other pane makes it the active tab, so the address bar and shortcuts follow. */
+  function activatePaneFor(tabId) {
+    if (splitShowing() && paneOf(tabId) && tabId !== activeId) activateTab(tabId);
+  }
+
+  function wireSplit() {
+    const divider = $('#split-divider');
+    $('#btn-split').addEventListener('click', () => enterSplit());
+    let dragging = false;
+    const move = (e) => {
+      if (!dragging || !split) return;
+      const box = $('#stage').getBoundingClientRect();
+      setSplitRatio((e.clientX - box.left) / box.width);
+    };
+    divider.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      divider.setPointerCapture(e.pointerId);
+      document.body.classList.add('split-dragging');
+      e.preventDefault();
+    });
+    divider.addEventListener('pointermove', move);
+    const stop = () => { dragging = false; document.body.classList.remove('split-dragging'); };
+    divider.addEventListener('pointerup', stop);
+    divider.addEventListener('pointercancel', stop);
+    divider.addEventListener('dblclick', () => setSplitRatio(0.5));
+    divider.addEventListener('keydown', (e) => {
+      if (!split) return;
+      if (e.key === 'ArrowLeft') { setSplitRatio(split.ratio - 0.02); e.preventDefault(); }
+      else if (e.key === 'ArrowRight') { setSplitRatio(split.ratio + 0.02); e.preventDefault(); }
+      else if (e.key === 'Home') { setSplitRatio(SPLIT_MIN); e.preventDefault(); }
+      else if (e.key === 'End') { setSplitRatio(SPLIT_MAX); e.preventDefault(); }
+    });
+    // The New Tab page can be one of the two panes.
+    $('#newtab').addEventListener('mousedown', () => {
+      if (!splitShowing()) return;
+      const pane = $('#stage').dataset.newtabPane;
+      const id = pane && split[pane];
+      if (id != null) activatePaneFor(id);
+    });
   }
 
   /* ------------------------------------------------------------ sleeping tabs */
@@ -320,6 +435,7 @@
 
   /** Sleep one tab unless something says it should stay awake. Returns null when it slept, otherwise why not. */
   async function trySleep(tab) {
+    if (paneOf(tab.id)) return 'split'; // half of a split view is in use even when you are looking elsewhere
     const why = Sleep.blocker(tab, { activeId, never: Sleep.parseNever(settings.sleepNever) });
     if (why) return why;
     const wv = tab.view;
@@ -501,6 +617,8 @@
       node.classList.toggle('active', active);
       node.setAttribute('aria-selected', String(active));
       node.classList.toggle('sleeping', !!tab.sleeping);
+      node.classList.toggle('in-split', !!paneOf(tab.id));
+      node.dataset.pane = paneOf(tab.id) || '';
       node.title = tab.sleeping ? `${tab.title} — sleeping to save memory` : tab.title;
       node.dataset.testid = `tab-${i}`;
       node.querySelector('.tab-close').dataset.testid = `tab-close-${i}`;
@@ -534,7 +652,11 @@
     const tab = activeTab();
     if (!tab) return;
     const isNew = tab.url === NEWTAB;
-    $('#stage').classList.toggle('is-newtab', isNew);
+    const sNew = splitShowing() ? ['a', 'b'].filter((p) => { const t = tabs.find((x) => x.id === split[p]); return t && t.url === NEWTAB; }) : [];
+    const newPane = sNew.length ? (isNew ? paneOf(activeId) : sNew[0]) : '';
+    $('#stage').classList.toggle('is-newtab', isNew || sNew.length > 0);
+    $('#stage').dataset.newtabPane = newPane;
+    $('#btn-split').setAttribute('aria-pressed', String(splitShowing()));
 
     const address = $('#address');
     if (document.activeElement !== address) address.value = isNew ? '' : tab.url;
@@ -560,6 +682,10 @@
     bm.classList.toggle('on', marked);
     bm.disabled = isNew;
     bm.setAttribute('aria-pressed', String(marked));
+
+    const rd = $('#btn-reader');
+    rd.disabled = !/^https?:/i.test(tab.url || '');
+    rd.setAttribute('aria-pressed', String(Reader.tabId() === tab.id));
 
     const badge = $('#zoom-badge');
     badge.hidden = tab.zoom === 1 || isNew;
@@ -990,6 +1116,9 @@
       case 'overPages': applyFxPlacement(); break;
       case 'bookmarksBar': renderBookmarks(); break;
       case 'dashboard': Dashboard.render(); Home.renderPane(); break;
+      case 'readerSize':
+      case 'readerFont':
+      case 'readerTone': Reader.restyle(); break;
       case 'engine': $('#nt-engine').textContent = (ENGINES[settings.engine] || ENGINES.duckduckgo).name; break;
       default: break;
     }
@@ -1225,8 +1354,11 @@
       case 'zoom-out': zoom(-1); break;
       case 'zoom-reset': zoom(0); break;
       case 'fullscreen': bridge.toggleFullscreen(); break;
+      case 'reader': Reader.open(); break;
+      case 'split': enterSplit(); break;
       case 'escape':
         if (Palette.isOpen()) Palette.close();
+        else if (Reader.isOpen()) Reader.close();
         else if (drawerOpen()) closeDrawer();
         else if (!$('#findbar').hidden) closeFind();
         else if (tab && tab.loading && tab.view && tab.ready) tab.view.stop();
@@ -1245,6 +1377,8 @@
   function keyToCommand(e) {
     const ctrl = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
+    if (ctrl && e.altKey && !e.shiftKey && e.code === 'KeyR') return 'reader';
+    if (ctrl && e.altKey && !e.shiftKey && e.code === 'KeyS') return 'split';
     if (ctrl && e.shiftKey && k === 't') return 'reopen-tab';
     if (ctrl && e.shiftKey && k === 'k') return 'themes';
     if (ctrl && !e.shiftKey && k === ',') return 'settings';
@@ -1284,6 +1418,11 @@
     });
     bridge.onCommand(runCommand);
     bridge.onOpenTab((url) => createTab(url));
+    // Split view: the pane that gets the keyboard focus becomes the active tab.
+    bridge.onViewFocus((wcId) => {
+      const t = tabs.find((x) => { try { return x.view && x.ready && x.view.getWebContentsId() === wcId; } catch { return false; } });
+      if (t) activatePaneFor(t.id);
+    });
   }
 
   /* ------------------------------------------------------------ toolbar + window */
@@ -1297,6 +1436,7 @@
     });
     $('#btn-home').addEventListener('click', () => navigate(NEWTAB));
     $('#btn-bookmark').addEventListener('click', toggleBookmark);
+    $('#btn-reader').addEventListener('click', () => Reader.open());
     $('#btn-themes').addEventListener('click', () => runCommand('themes'));
     $('#btn-settings').addEventListener('click', () => (drawerOpen() ? closeDrawer() : openDrawer('settings')));
     $('#err-retry').addEventListener('click', () => {
@@ -1479,12 +1619,15 @@
     if (bridge.downloads) action('Downloads', '', () => Downloads.show(true), 'files download manager folder progress');
     action('Put other tabs to sleep', '', sleepOthersWithToast, 'memory saver free ram performance sleeping tabs discard');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
+    action(splitShowing() ? 'Leave split view' : 'Split view', 'Ctrl Alt S', () => enterSplit(), 'side by side two pages tabs compare');
+    action(Reader.isOpen() ? 'Leave Reader view' : 'Reader view', 'Ctrl Alt R', () => Reader.open(), 'article reading clean distraction-free text simple');
     action('Ask Harx', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
     action('Talk to Harx', 'Ctrl Shift Space', () => Voice.talk(), 'voice speak microphone mic hey aura', 6);
     tabs.forEach((t) => items.push({ kind: 'Tab', title: t.title, hint: t.url === NEWTAB ? '' : hostOf(t.url), run: () => activateTab(t.id), weight: t.url === NEWTAB ? 1 : 10, keywords: t.url }));
     Themes.list.forEach((t) => items.push({ kind: 'Theme', title: t.name, hint: t.mood, run: () => chooseTheme(t.id, null), weight: 2, keywords: 'theme' }));
     Profiles.list().filter((p) => p.id !== Profiles.currentId).forEach((p) => items.push({ kind: 'Profile', title: p.name, hint: p.email, run: () => openProfileWindow(p.id), weight: 3, keywords: `profile account ${p.email}` }));
     if (q) {
+      tabs.filter((t) => t.id !== activeId && t.url !== NEWTAB).forEach((t) => items.push({ kind: 'Action', title: `Split with ${t.title}`, hint: hostOf(t.url), run: () => enterSplit(t.id), weight: 4, keywords: `split view side by side ${t.url}` }));
       bookmarks.forEach((b) => items.push({ kind: 'Bookmark', title: b.title, hint: hostOf(b.url), run: () => navigate(b.url), weight: 5, keywords: b.url }));
       history.slice(0, 120).forEach((h) => items.push({ kind: 'History', title: h.title || hostOf(h.url), hint: hostOf(h.url), run: () => navigate(h.url), weight: 1, keywords: h.url }));
     }
@@ -1494,6 +1637,7 @@
   function boot() {
     if (bridge.platform === 'darwin') document.body.classList.add('mac');
     paintIcons();
+    wireSplit();
     Effects.init($('#fx'));
     renderThemeGallery();
     Style.init({ settings, save: saveSettings, reapplyTheme: () => applyTheme(currentTheme.id), toast });
@@ -1548,6 +1692,7 @@
       hostOf,
     });
     wirePermissions();
+    Reader.init({ settings, set: applySetting, activeTab, toast, hostOf, scheme: () => (currentTheme && currentTheme.scheme) || 'dark', onOpen: updateChrome, onClose: updateChrome });
     if (bridge.downloads) Downloads.init({ bridge: bridge.downloads, toast, icon: Icons.download, onStart: downloadStarted });
     else $('#btn-downloads').hidden = true;
     SettingsPage.init({
@@ -1601,7 +1746,7 @@
 
   // Small read-only surface for automated UI tests.
   window.__aura = {
-    tabs: () => tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, active: t.id === activeId, loading: t.loading, error: t.error, zoom: t.zoom, sleeping: !!t.sleeping, hasView: !!t.view })),
+    tabs: () => tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, active: t.id === activeId, loading: t.loading, error: t.error, zoom: t.zoom, sleeping: !!t.sleeping, hasView: !!t.view, pane: paneOf(t.id) })),
     theme: () => currentTheme && currentTheme.id,
     settings: () => ({ ...settings }),
     effect: () => Effects.type,
@@ -1616,6 +1761,8 @@
       normalize: (raw) => Home.normalize(raw),
     },
     sleep: { sweep: sweepSleep, others: sleepOthers, setLastActive: (id, ms) => { const t = tabs.find((x) => x.id === id); if (t) t.lastActive = ms; } },
+    split: { enter: enterSplit, exit: exitSplit, setRatio: setSplitRatio, state: () => (split ? { ...split, showing: splitShowing() } : null) },
+    reader: { open: () => Reader.open(), close: () => Reader.close(), isOpen: () => Reader.isOpen() },
     settingsPage: { open: (section) => SettingsPage.open(section), isOpen: () => SettingsPage.isOpen() },
     assistant: { parseQuick: Assistant.parseQuick, ask: Assistant.ask, isOpen: Assistant.isOpen },
     voice: { heard: Voice.heard, state: Voice.state, transcribe: Voice.transcribe, utterance: Voice.utterance },

@@ -36,7 +36,7 @@
     ['Ctrl Tab', 'Next tab (Shift for previous)'], ['Ctrl 1–9', 'Jump to tab'], ['Ctrl F', 'Find in page'],
     ['Ctrl D', 'Bookmark page'], ['Ctrl + / − / 0', 'Zoom'], ['Ctrl K', 'Command palette'],
     ['Ctrl J', 'Ask Harx'], ['Ctrl ,', 'Settings'], ['Ctrl Shift K', 'Theme gallery'],
-    ['Ctrl Shift Z', 'Zen mode'], ['F11', 'Full screen'],
+    ['Ctrl Shift Z', 'Zen mode'], ['Ctrl Alt R', 'Reader view'], ['Ctrl Alt S', 'Split view'], ['F11', 'Full screen'],
   ];
 
   function el(tag, attrs = {}, children = []) {
@@ -74,6 +74,9 @@
       { id: 'auto', section: 'appearance', type: 'select', label: 'Automatic theme', options: AUTO_OPTIONS, get: () => s.auto, set: (v) => set('auto', v), keywords: 'season weather time of day' },
       { id: 'city', section: 'appearance', type: 'text', label: 'Weather city', hint: 'free via Open-Meteo, no account', placeholder: 'e.g. Pune', get: () => s.city, set: (v) => set('city', v.trim()), keywords: 'location' },
       { id: 'style', section: 'appearance', type: 'button', label: 'Style Studio', hint: 'tab layout, density, fonts and glass', button: 'Open Style', run: () => ctx.openDrawer('style'), keywords: 'vertical tabs layout font glass blur density' },
+      { id: 'readerfont', section: 'appearance', type: 'select', label: 'Reader view font', hint: 'Ctrl+Alt+R on an article', options: [['serif', 'Serif'], ['sans', 'Sans-serif']], get: () => s.readerFont, set: (v) => set('readerFont', v), keywords: 'reading article typeface' },
+      { id: 'readertone', section: 'appearance', type: 'select', label: 'Reader view colours', options: [['match', 'Match the theme'], ['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark']], get: () => s.readerTone, set: (v) => set('readerTone', v), keywords: 'reading article sepia night' },
+      { id: 'readersize', section: 'appearance', type: 'select', label: 'Reader view text size', options: [16, 18, 19, 20, 22, 24, 28].map((n) => [String(n), `${n}px`]), get: () => String(s.readerSize), set: (v) => set('readerSize', Number(v)), keywords: 'reading article larger font' },
       { id: 'effects', section: 'appearance', type: 'toggle', label: 'Ambient effects', hint: 'snow, rain, aurora behind the glass', get: () => s.effects, set: (v) => set('effects', v), keywords: 'animation motion particles' },
       { id: 'overpages', section: 'appearance', type: 'toggle', label: 'Effects over web pages', get: () => s.overPages, set: (v) => set('overPages', v), keywords: 'snow on everything' },
       { id: 'bookmarksbar', section: 'appearance', type: 'toggle', label: 'Show bookmarks bar', get: () => s.bookmarksBar, set: (v) => set('bookmarksBar', v), keywords: 'favorites' },

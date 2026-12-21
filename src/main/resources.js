@@ -2,6 +2,7 @@
 /* aura-res:// — local resources for the on-device voice assistant.
  *
  *   aura-res://lib/transformers.js   the speech-recognition library (transformers.js, bundled)
+ *   aura-res://lib/readability.js    Mozilla's Readability, used by Reader view to find the article in a page
  *   aura-res://ort/<file>            its WebAssembly runtime (onnxruntime-web), from the app itself
  *   aura-res://hf/<model files>      the Whisper model, downloaded once from Hugging Face and kept in
  *                                     <userData>/models, so later starts work offline
@@ -24,6 +25,7 @@ function registerResourceScheme() {
 
 const ROOT = path.join(__dirname, '..', '..');
 const LIB = path.join(ROOT, 'node_modules', '@huggingface', 'transformers', 'dist', 'transformers.min.js');
+const READABILITY = path.join(ROOT, 'node_modules', '@mozilla', 'readability', 'Readability.js');
 const ORT_DIR = path.join(ROOT, 'node_modules', 'onnxruntime-web', 'dist');
 const ORT_FILES = new Set(['ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm']);
 // Only Whisper speech models, only plain file paths inside the repo.
@@ -93,6 +95,7 @@ function handle(request) {
   try { url = new URL(request.url); } catch { return notFound(); }
   const rel = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
   if (url.hostname === 'lib' && rel === 'transformers.js') return serveFile(LIB);
+  if (url.hostname === 'lib' && rel === 'readability.js') return serveFile(READABILITY);
   if (url.hostname === 'ort' && ORT_FILES.has(rel)) return serveFile(path.join(ORT_DIR, rel));
   if (url.hostname === 'hf') return serveModelFile(rel, request.headers.get('range'));
   return notFound();
