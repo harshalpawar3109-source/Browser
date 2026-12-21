@@ -107,6 +107,8 @@
       // ---- Page & site settings
       { id: 'zoom', section: 'sites', type: 'select', label: 'Default page zoom', hint: 'new tabs open at this size', options: ZOOM_OPTIONS, get: () => String(s.defaultZoom), set: (v) => set('defaultZoom', Number(v)), keywords: 'font size magnify accessibility larger' },
 
+      { id: 'sitelist', section: 'sites', type: 'custom', label: 'Site permissions', hint: 'sites you have allowed or blocked for notifications, location, camera and microphone; anything not listed asks you first', keywords: 'permissions location camera microphone mic notifications allow block per site exceptions', render: renderSites },
+
       // ---- Default browser (Windows has a Default apps page we can open)
       { id: 'defaultapps', section: 'default', type: ctx.platform === 'win32' ? 'button' : 'info', label: 'Make Harx your default browser', hint: ctx.platform === 'win32' ? 'opens Windows Default apps; pick Harx for http and https' : 'set it in your system’s default-browser settings', button: ctx.platform === 'win32' ? 'Open Default apps' : null, run: () => ctx.openDefaultApps(), keywords: 'default web browser links' },
 
@@ -160,6 +162,38 @@
         ctx.toast(`Cleared ${what.join(', ')}`);
       },
     }));
+    return wrap;
+  }
+
+  const SITE_KINDS = [['notifications', 'Notifications'], ['location', 'Location'], ['camera', 'Camera'], ['microphone', 'Microphone']];
+  let siteRules = [];
+  async function refreshSites(rerender = true) {
+    if (ctx.sites) { try { siteRules = await ctx.sites.list(); } catch { /* keep list */ } }
+    if (rerender) render();
+  }
+  function renderSites() {
+    const wrap = el('div', { class: 'sp-sites', 'data-testid': 'site-list' });
+    if (!siteRules.length) {
+      wrap.append(el('p', { class: 'sp-hint', text: 'No sites yet. When a website asks, you will see Allow and Block at the top of the window.', 'data-testid': 'site-empty' }));
+      return wrap;
+    }
+    siteRules.forEach((site) => {
+      const row = el('div', { class: 'sp-site', 'data-testid': `site-${site.origin}` }, [el('b', { text: site.origin, class: 'sp-site-name' })]);
+      SITE_KINDS.forEach(([kind, label]) => {
+        const sel = el('select', { 'aria-label': `${label} for ${site.origin}`, 'data-testid': `site-${site.origin}-${kind}` },
+          [['ask', 'Ask'], ['allow', 'Allow'], ['block', 'Block']].map(([v, t]) => el('option', { value: v, text: t })));
+        sel.value = site[kind] || 'ask';
+        sel.addEventListener('change', async () => { await ctx.sites.set(site.origin, kind, sel.value); refreshSites(); });
+        row.append(el('label', { class: 'sp-site-kind' }, [el('span', { text: label }), sel]));
+      });
+      row.append(el('button', { class: 'pill-btn ghost', text: 'Remove', 'data-testid': `site-${site.origin}-remove`, onclick: async () => { await ctx.sites.remove(site.origin); refreshSites(); } }));
+      wrap.append(row);
+    });
+    wrap.append(el('button', { class: 'pill-btn danger', text: 'Reset all sites', 'data-testid': 'site-clear-all', onclick: async () => {
+      if (!window.confirm('Forget every saved site permission? Sites will ask again.')) return;
+      await ctx.sites.clear();
+      refreshSites();
+    } }));
     return wrap;
   }
 
@@ -264,6 +298,7 @@
     root.hidden = false;
     render();
     refreshPrivacy(true);
+    refreshSites(true);
     setTimeout(() => root.querySelector('.sp-search').focus(), 30);
   }
   function close() {

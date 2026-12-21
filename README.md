@@ -348,7 +348,12 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
 - **Privacy & security** (ideas from Safari and Chrome): a *Privacy report* counting blocked trackers, ad and
   tracker blocking (on by default), HTTPS-only mode, Global Privacy Control and Do Not Track, a default for site
   notifications, clearing history, cookies and cache separately, and clearing everything at start-up.
-- **Page & site settings:** default zoom for new tabs.
+- **Page & site settings:** default zoom for new tabs, and **site permissions**. When a website asks to show
+  notifications, know your location, or use your camera or microphone, a bar at the top asks *Allow* or *Block*
+  (✕ means "not now"). The answer is remembered for that site (per web address, so `http` and `https` are separate)
+  and listed in Settings, where each permission can be set back to *Ask*, changed, or the site removed.
+  Note: location needs a Google location key to return a position in Electron-based browsers, so Allow
+  may still end with "position unavailable" until a key is added.
 
 The research behind it, and what is still on the list, is in [docs/RESEARCH.md](docs/RESEARCH.md).
 

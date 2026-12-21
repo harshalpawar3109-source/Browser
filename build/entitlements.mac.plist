@@ -9,6 +9,8 @@
     <!-- The built-in AI engine (llama.cpp) is a native library signed like the rest of the app, without a paid team ID. -->
     <key>com.apple.security.cs.disable-library-validation</key>
     <true/>
+    <key>com.apple.security.device.camera</key>
+    <true/>
     <key>com.apple.security.device.audio-input</key>
     <true/>
   </dict>

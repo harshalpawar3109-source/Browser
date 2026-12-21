@@ -22,7 +22,7 @@
   const bridge = window.aura || {
     platform: 'web',
     minimize() {}, toggleMaximize() {}, close() {}, toggleFullscreen() {}, openExternal() {},
-    clearBrowsingData: async () => true, newWindow: null, privacy: null, openDefaultApps() {},
+    clearBrowsingData: async () => true, newWindow: null, privacy: null, sites: null, openDefaultApps() {},
     onWindowState() {}, onOpenTab() {}, onCommand() {},
   };
 
@@ -1023,6 +1023,37 @@
     $('#scrim').addEventListener('click', closeDrawer);
   }
 
+  /* ------------------------------------------------------------ site permission prompts */
+  // A website asked for notifications, location, camera or microphone and has no saved Allow/Block yet.
+  const PERM_WORDS = { notifications: 'show notifications', location: 'know your location', camera: 'use your camera', microphone: 'use your microphone' };
+  const permQueue = [];
+  let permCurrent = null;
+  function showNextPermission() {
+    const bar = $('#perm-bar');
+    permCurrent = permQueue.shift() || null;
+    bar.hidden = !permCurrent;
+    if (!permCurrent) return;
+    const what = permCurrent.kinds.map((k) => PERM_WORDS[k] || k).join(' and ');
+    $('#perm-text').textContent = `${hostOf(permCurrent.origin) || permCurrent.origin} wants to ${what}`;
+    bar.dataset.origin = permCurrent.origin;
+  }
+  function answerPermission(decision) {
+    if (!permCurrent) return;
+    bridge.sites.answer(permCurrent.id, decision);
+    showNextPermission();
+  }
+  function wirePermissions() {
+    if (!bridge.sites) return;
+    bridge.sites.onAsk((q) => {
+      if (!q || typeof q.id !== 'number' || !Array.isArray(q.kinds) || typeof q.origin !== 'string') return;
+      permQueue.push(q);
+      if (!permCurrent) showNextPermission();
+    });
+    $('#perm-allow').addEventListener('click', () => answerPermission('allow'));
+    $('#perm-block').addEventListener('click', () => answerPermission('block'));
+    $('#perm-dismiss').addEventListener('click', () => answerPermission('dismiss'));
+  }
+
   /* ------------------------------------------------------------ find + zoom */
   function openFind() {
     const tab = activeTab();
@@ -1423,7 +1454,9 @@
       searchUrl,
       hostOf,
     });
+    wirePermissions();
     SettingsPage.init({
+      sites: bridge.sites || null,
       settings,
       engines: ENGINES,
       platform: bridge.platform,

@@ -434,7 +434,7 @@ test.describe('voice', () => {
     await app.close();
   });
 
-  test('only Harx\'s own window may use the microphone; web pages are refused', async () => {
+  test('only Harx\'s own window gets the microphone for free; a web page has to be allowed, and Block refuses it', async () => {
     const args = ['--use-fake-device-for-media-stream'];
     const { app, page } = await launch({ args });
     const chrome = await page.evaluate(async () => {
@@ -451,11 +451,14 @@ test.describe('voice', () => {
     await page.getByTestId('address-bar').fill(site.url);
     await page.getByTestId('address-bar').press('Enter').catch(() => {});
     await expect.poll(() => page.evaluate(() => window.__aura.tabs()[0].title)).toBe('Fees page');
-    const inPage = await page.evaluate(async () => {
-      const wv = document.querySelector('#views webview:not(.hidden)');
-      return wv.executeJavaScript(`navigator.mediaDevices.getUserMedia({ audio: true }).then(() => 'granted', (e) => e.name)`);
-    });
-    expect(inPage).toBe('NotAllowedError');
+    // A web page is never handed the microphone silently: the person is asked, and Block refuses it.
+    const inPage = (code) => page.evaluate((c) => document.querySelector('#views webview:not(.hidden)').executeJavaScript(c), code);
+    await inPage(`window.__mic = 'pending'; navigator.mediaDevices.getUserMedia({ audio: true }).then(() => { window.__mic = 'granted'; }, (e) => { window.__mic = e.name; }); 0`);
+    await expect(page.getByTestId('perm-bar')).toBeVisible();
+    await expect(page.getByTestId('perm-text')).toContainText('wants to use your microphone');
+    expect(await inPage('window.__mic')).toBe('pending');
+    await page.getByTestId('perm-block').click();
+    await expect.poll(() => inPage('window.__mic')).toBe('NotAllowedError');
     await app.close();
     await site.close();
   });

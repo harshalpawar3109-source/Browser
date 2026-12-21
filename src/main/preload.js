@@ -32,6 +32,14 @@ contextBridge.exposeInMainWorld('aura', {
     onTool: (fn) => ipcRenderer.on('ai:tool', (_e, call) => fn(call)),
     sendToolResult: (id, result) => ipcRenderer.send('ai:tool-result', { id, result }),
   },
+  sites: {
+    list: () => ipcRenderer.invoke('sites:list'),
+    set: (url, kind, value) => ipcRenderer.invoke('sites:set', { url, kind, value }),
+    remove: (url) => ipcRenderer.invoke('sites:remove', url),
+    clear: () => ipcRenderer.invoke('sites:clear'),
+    onAsk: (fn) => ipcRenderer.on('sites:ask', (_e, q) => fn(q)),
+    answer: (id, decision) => ipcRenderer.send('sites:answer', { id, decision }),
+  },
   privacy: {
     get: () => ipcRenderer.invoke('privacy:get'),
     set: (patch) => ipcRenderer.invoke('privacy:set', patch),

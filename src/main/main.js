@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const privacy = require('./privacy');
+const sites = require('./sites');
 const path = require('path');
 const { app, BrowserWindow, ipcMain, session, shell, systemPreferences } = require('electron');
 const { registerResourceScheme, serveResources } = require('./resources');
@@ -311,21 +312,73 @@ function hardenSession(ses) {
   });
   // Privacy settings: tracker blocking and HTTPS-only. The chrome's own pages (file://) are never touched.
   ses.webRequest.onBeforeRequest((details, callback) => callback(privacy.beforeRequest(details)));
-  // Deny permission prompts we don't surface in the UI yet (camera, geolocation...). The microphone is only
-  // for Harx's own window (the voice assistant), audio only; web pages in tabs never get it.
+  // Notifications, location, camera and microphone are decided per site: a saved Allow/Block wins, otherwise the
+  // person is asked in the browser window. Harx's own window gets the microphone (audio only) for the voice
+  // assistant. Everything else is denied, except full screen and copying to the clipboard.
   ses.setPermissionRequestHandler((wc, permission, callback, details = {}) => {
-    if (permission === 'media') {
+    if (isChromeWindow(wc)) {
       const types = details.mediaTypes || [];
-      callback(isChromeWindow(wc) && types.length > 0 && types.every((t) => t === 'audio'));
+      callback(permission === 'media' && types.length > 0 && types.every((t) => t === 'audio'));
       return;
     }
-    if (permission === 'notifications') {
-      callback(privacy.allowNotifications());
+    const kinds = sites.kindsFor(permission, details);
+    if (kinds) {
+      decidePermission(wc, details.requestingUrl || wc.getURL(), kinds).then(callback, () => callback(false));
       return;
     }
     callback(['fullscreen', 'clipboard-sanitized-write'].includes(permission));
   });
+  // The page asking "do I already have permission?" (Notification.permission, permissions.query) gets the saved answer.
+  ses.setPermissionCheckHandler((wc, permission, origin, details = {}) => {
+    if (isChromeWindow(wc)) return permission === 'media' && details.mediaType === 'audio';
+    const kinds = sites.kindsFor(permission, { mediaTypes: details.mediaType && details.mediaType !== 'unknown' ? [details.mediaType] : ['audio', 'video'] });
+    if (kinds) return kinds.every((k) => sites.get(details.requestingUrl || origin, k) === 'allow');
+    return ['fullscreen', 'clipboard-sanitized-write'].includes(permission);
+  });
 }
+
+/* The "Allow / Block" prompt. One question at a time per site and kind; no answer in 90 s counts as "not now". */
+const asking = new Map(); // key -> Promise<boolean>
+const answers = new Map(); // question id -> resolve(decision)
+let questionId = 0;
+
+function decidePermission(wc, url, kinds) {
+  const origin = sites.originOf(url);
+  if (!origin) return Promise.resolve(false);
+  const saved = kinds.map((k) => sites.get(origin, k) || (k === 'notifications' && !privacy.allowNotifications() ? 'block' : null));
+  if (saved.includes('block')) return Promise.resolve(false);
+  const unknown = kinds.filter((_k, i) => saved[i] === null);
+  if (!unknown.length) return Promise.resolve(true);
+
+  const key = `${origin}|${unknown.join(',')}`;
+  if (asking.has(key)) return asking.get(key);
+  const host = wc.hostWebContents || null;
+  const win = host ? BrowserWindow.fromWebContents(host) : null;
+  if (!win || win.isDestroyed()) return Promise.resolve(false);
+
+  const id = ++questionId;
+  const result = new Promise((resolve) => {
+    const timer = setTimeout(() => { answers.delete(id); resolve('dismiss'); }, 90000);
+    answers.set(id, (decision) => { clearTimeout(timer); answers.delete(id); resolve(decision); });
+    win.webContents.send('sites:ask', { id, origin, kinds: unknown });
+  }).then((decision) => {
+    asking.delete(key);
+    if (decision === 'allow' || decision === 'block') unknown.forEach((k) => sites.set(origin, k, decision));
+    return decision === 'allow';
+  });
+  asking.set(key, result);
+  return result;
+}
+
+ipcMain.on('sites:answer', (e, { id, decision } = {}) => {
+  if (!isChromeWindow(e.sender)) return;
+  const resolve = answers.get(id);
+  if (resolve) resolve(['allow', 'block'].includes(decision) ? decision : 'dismiss');
+});
+ipcMain.handle('sites:list', (e) => (isChromeWindow(e.sender) ? sites.list() : []));
+ipcMain.handle('sites:set', (e, { url, kind, value } = {}) => (isChromeWindow(e.sender) ? sites.set(url, kind, value) : false));
+ipcMain.handle('sites:remove', (e, url) => (isChromeWindow(e.sender) ? sites.remove(url) : false));
+ipcMain.handle('sites:clear', (e) => { if (isChromeWindow(e.sender)) sites.clear(); return true; });
 app.on('session-created', hardenSession);
 
 function isChromeWindow(wc) {
@@ -350,6 +403,7 @@ ipcMain.handle('voice:mic-access', async (e) => {
 app.whenReady().then(() => {
   if (!primary) return; // this copy only handed its link to the running Harx
   privacy.init(app.getPath('userData'));
+  sites.init(app.getPath('userData'));
   hardenSession(session.defaultSession);
   serveResources(session.defaultSession);
   registerAiIpc();

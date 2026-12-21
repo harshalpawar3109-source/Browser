@@ -236,6 +236,13 @@
     </div>
   </aside>
 
+  <div id="perm-bar" data-testid="perm-bar" role="alertdialog" aria-live="assertive" hidden>
+    <span id="perm-text" data-testid="perm-text"></span>
+    <button class="pill-btn" id="perm-allow" data-testid="perm-allow">Allow</button>
+    <button class="pill-btn ghost" id="perm-block" data-testid="perm-block">Block</button>
+    <button class="icon-btn small" id="perm-dismiss" data-testid="perm-dismiss" aria-label="Not now">✕</button>
+  </div>
+
   <div id="toast" data-testid="toast" role="status" aria-live="polite"></div>
 
   <script src="profiles.js"></script>

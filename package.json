@@ -87,6 +87,7 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
+        "NSCameraUsageDescription": "Harx lets a website use the camera only after you click Allow for that site.",
         "NSMicrophoneUsageDescription": "Harx listens for “Hey Harx” and voice commands. Speech is turned into text on this Mac and is never recorded.",
         "CFBundleURLTypes": [
           {

@@ -32,6 +32,7 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 | HTTPS-only mode | Chrome, Firefox | "Always use secure connections"; addresses on your own network are left alone |
 | Global Privacy Control / Do Not Track | Safari, Firefox | Two switches; GPC is on by default |
 | Per-permission default | Chrome | Site notifications: allow sites to ask / block all |
+| Per-site permissions with Allow / Block prompt and a list to edit | Chrome | Notifications, location, camera, microphone; remembered per site, listed under Page & site settings |
 | Clear browsing data with a choice of what | Chrome | History, cookies and site data, cache, each ticked separately |
 | Clear data on exit | Chrome, Firefox | "Clear history and site data when Harx starts" (runs at the next start, before tabs open) |
 | Default page zoom | Chrome, Safari | New tabs open at the chosen size |
@@ -41,15 +42,14 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 
 ## Not done yet (candidates, roughly by value)
 
-1. **Per-site permissions** (a list of sites with their own notification, camera, location choice), like Chrome's Site settings.
-2. **Sleeping tabs / Memory Saver** to free memory from tabs you have not used.
-3. **Downloads**: a download manager and "ask where to save each file".
-4. **Reader mode** for any article, and **split view** (two pages side by side).
-5. **Tab groups** and a **Private window** that leaves no trace.
-6. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
-7. **Translate page** (could use Harx's own brain, no cloud).
-8. **Password manager** with a master password.
-9. **Per-site zoom memory** and spell-check language choice.
+1. **Sleeping tabs / Memory Saver** to free memory from tabs you have not used.
+2. **Downloads**: a download manager and "ask where to save each file".
+3. **Reader mode** for any article, and **split view** (two pages side by side).
+4. **Tab groups** and a **Private window** that leaves no trace.
+5. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
+6. **Translate page** (could use Harx's own brain, no cloud).
+7. **Password manager** with a master password.
+8. **Per-site zoom memory** and spell-check language choice.
 
 ## Sources
 
