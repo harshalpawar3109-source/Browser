@@ -11,6 +11,7 @@
     { id: 'search', title: 'Search & address bar', icon: '⌕' },
     { id: 'startup', title: 'On startup', icon: '⏻' },
     { id: 'privacy', title: 'Privacy & security', icon: '⛨' },
+    { id: 'performance', title: 'Performance', icon: '⚡' },
     { id: 'sites', title: 'Page & site settings', icon: '▤' },
     { id: 'default', title: 'Default browser', icon: '★' },
     { id: 'shortcuts', title: 'Keyboard shortcuts', icon: '⌘' },
@@ -103,6 +104,21 @@
       { id: 'notifications', section: 'privacy', type: 'select', label: 'Site notifications', hint: 'what websites get when they ask to show notifications', options: [['allow', 'Allow sites to ask'], ['block', 'Block all']], get: () => privacyState.notifications, set: (v) => priv('notifications', v), keywords: 'permissions popups alerts' },
       { id: 'clearonstart', section: 'privacy', type: 'toggle', label: 'Clear history and site data when Harx starts', hint: 'wipes history, cookies and cache left from the last session', get: () => privacyState.clearOnQuit, set: (v) => priv('clearOnQuit', v), keywords: 'clear on exit private cookies' },
       { id: 'clear', section: 'privacy', type: 'custom', label: 'Clear browsing data', hint: 'for the current profile', keywords: 'delete history cookies cache wipe', render: renderClear },
+
+      // ---- Performance
+      { id: 'sleeptabs', section: 'performance', type: 'toggle', label: 'Sleep tabs you are not using', hint: 'frees memory; a sleeping tab loads again when you click it. Tabs playing sound, loading or with text typed in stay awake', get: () => s.sleepTabs, set: (v) => set('sleepTabs', v), keywords: 'memory saver ram discard inactive tabs battery speed' },
+      { id: 'sleepafter', section: 'performance', type: 'select', label: 'Put a tab to sleep after', options: [['5', '5 minutes'], ['15', '15 minutes'], ['30', '30 minutes'], ['60', '1 hour'], ['120', '2 hours']], get: () => String(s.sleepAfter), set: (v) => set('sleepAfter', Number(v)), keywords: 'sleeping tabs time idle inactive' },
+      { id: 'sleepnever', section: 'performance', type: 'textarea', label: 'Never sleep these sites', hint: 'one per line, like mail.example.com; its subdomains are included', placeholder: 'mail.google.com', get: () => s.sleepNever, set: (v) => set('sleepNever', v), keywords: 'exceptions always keep active sleeping tabs' },
+      { id: 'sleepnow', section: 'performance', type: 'custom', label: 'Sleeping now', hint: 'tabs asleep right now, and how many have slept since Harx started', keywords: 'memory saver free ram', render: () => {
+        const st = ctx.sleep ? ctx.sleep.stats() : { sleeping: 0, slept: 0 };
+        const box = el('div', { class: 'sp-report', 'data-testid': 'sleep-report' });
+        box.append(
+          el('div', { class: 'sp-stat' }, [el('b', { text: String(st.sleeping), 'data-testid': 'sleep-now' }), el('span', { text: 'tabs asleep' })]),
+          el('div', { class: 'sp-stat' }, [el('b', { text: String(st.slept), 'data-testid': 'sleep-total' }), el('span', { text: 'put to sleep this session' })]),
+          el('button', { class: 'pill-btn', text: 'Sleep other tabs now', 'data-testid': 'sleep-others', onclick: async () => { await ctx.sleep.others(); render(); } }),
+        );
+        return box;
+      } },
 
       // ---- Page & site settings
       { id: 'zoom', section: 'sites', type: 'select', label: 'Default page zoom', hint: 'new tabs open at this size', options: ZOOM_OPTIONS, get: () => String(s.defaultZoom), set: (v) => set('defaultZoom', Number(v)), keywords: 'font size magnify accessibility larger' },
@@ -250,6 +266,12 @@
     const all = rows();
     const searching = query.trim().length > 0;
 
+    // A background refresh (privacy numbers, site list) must not wipe what the person is typing right now.
+    const focused = document.activeElement && body.contains(document.activeElement) ? document.activeElement : null;
+    const keep = focused && focused.dataset.testid && ['INPUT', 'TEXTAREA'].includes(focused.tagName) && focused.type !== 'checkbox'
+      ? { id: focused.dataset.testid, value: focused.value, start: focused.selectionStart, end: focused.selectionEnd }
+      : null;
+
     nav.replaceChildren(...SECTIONS.map((sec) => el('button', {
       class: `sp-nav${!searching && sec.id === active ? ' active' : ''}`,
       'data-testid': `spage-nav-${sec.id}`,
@@ -270,6 +292,14 @@
     });
     if (!nodes.length) nodes.push(el('p', { class: 'sp-empty', text: `No settings match “${query}”.`, 'data-testid': 'spage-empty' }));
     body.replaceChildren(...nodes);
+    if (keep) {
+      const again = Array.from(body.querySelectorAll('[data-testid]')).find((n) => n.dataset.testid === keep.id);
+      if (again && again.value !== undefined) {
+        again.value = keep.value;
+        again.focus();
+        try { again.setSelectionRange(keep.start, keep.end); } catch { /* not a text box */ }
+      }
+    }
   }
 
   /* ----------------------------------------------------------------- open / close */

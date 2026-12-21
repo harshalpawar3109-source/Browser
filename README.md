@@ -348,6 +348,11 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
 - **Privacy & security** (ideas from Safari and Chrome): a *Privacy report* counting blocked trackers, ad and
   tracker blocking (on by default), HTTPS-only mode, Global Privacy Control and Do Not Track, a default for site
   notifications, clearing history, cookies and cache separately, and clearing everything at start-up.
+- **Performance — sleeping tabs:** a tab you haven't used for a while (30 minutes by default; 5 minutes to 2 hours
+  to choose) gives its page back to the system and loads again when you click it. It looks dimmed and italic in
+  the tab strip. A tab stays awake while it is the one you're on, still loading, playing sound, has text typed
+  into a box, or is on a site you list under *Never sleep these sites*. *Sleep other tabs now* (also in the
+  Ctrl K palette) does it immediately. Sleeping tabs are saved with your session like any other tab.
 - **Page & site settings:** default zoom for new tabs, and **site permissions**. When a website asks to show
   notifications, know your location, or use your camera or microphone, a bar at the top asks *Allow* or *Block*
   (✕ means "not now"). The answer is remembered for that site (per web address, so `http` and `https` are separate)

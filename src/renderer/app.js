@@ -17,6 +17,7 @@
   const Autofill = window.AuraAutofill;
   const Home = window.AuraHome;
   const SettingsPage = window.AuraSettingsPage;
+  const Sleep = window.AuraSleep;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
@@ -66,6 +67,9 @@
     startupPages: '',
     defaultZoom: 1,
     suggestHistory: true,
+    sleepTabs: true, // put tabs you have not used for a while to sleep
+    sleepAfter: 30, // minutes
+    sleepNever: '', // sites that never sleep, one per line
     ...window.AuraStyle.DEFAULTS,
   };
   const DEFAULT_LINKS = [
@@ -177,6 +181,8 @@
       view: null,
       ready: false,
       error: null,
+      lastActive: Date.now(),
+      sleeping: false,
       zoom: Number(settings.defaultZoom) > 0 ? Number(settings.defaultZoom) : 1,
     };
     if (typeof index === 'number') tabs.splice(index, 0, tab);
@@ -267,7 +273,11 @@
   function activateTab(id) {
     const tab = tabs.find((t) => t.id === id);
     if (!tab) return;
+    const before = activeTab();
+    if (before) before.lastActive = Date.now();
+    tab.lastActive = Date.now();
     activeId = id;
+    if (tab.sleeping) wakeTab(tab);
     for (const t of tabs) if (t.view) t.view.classList.toggle('hidden', t.id !== id);
     closeFind();
     Autofill.hide();
@@ -297,6 +307,73 @@
     saveSession();
   }
 
+  /* ------------------------------------------------------------ sleeping tabs */
+  const sleepStats = { slept: 0 };
+  let sweeping = false;
+
+  function wakeTab(tab) {
+    tab.sleeping = false;
+    tab.error = null;
+    mountView(tab, tab.url); // loads the page again; scroll position and typed text are not kept
+  }
+
+  /** Sleep one tab unless something says it should stay awake. Returns null when it slept, otherwise why not. */
+  async function trySleep(tab) {
+    const why = Sleep.blocker(tab, { activeId, never: Sleep.parseNever(settings.sleepNever) });
+    if (why) return why;
+    const wv = tab.view;
+    try {
+      if (wv.isCurrentlyAudible && wv.isCurrentlyAudible()) return 'audio';
+      // Text typed into a box would be lost, so a page with any stays awake (like Chrome does).
+      const typed = await wv.executeJavaScript(`[...document.querySelectorAll('input, textarea, [contenteditable=""], [contenteditable="true"]')].some((e) => {
+        const t = (e.type || '').toLowerCase();
+        if (['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'range', 'color', 'file', 'image', 'search'].includes(t)) return false;
+        return String(e.value !== undefined ? e.value : e.textContent).trim().length > 0;
+      })`);
+      if (typed) return 'typing';
+    } catch {
+      return 'unreachable'; // a page that does not answer is left alone
+    }
+    // Things may have changed while we asked the page.
+    if (Sleep.blocker(tab, { activeId, never: Sleep.parseNever(settings.sleepNever) })) return 'changed';
+    unmountView(tab);
+    tab.sleeping = true;
+    tab.loading = false;
+    sleepStats.slept += 1;
+    renderTabs();
+    return null;
+  }
+
+  /** Every minute or so: sleep tabs that have been unused for long enough. `now` is a parameter so tests can move the clock. */
+  async function sweepSleep(now = Date.now()) {
+    if (!settings.sleepTabs || sweeping) return 0;
+    sweeping = true;
+    let count = 0;
+    try {
+      for (const tab of tabs.slice()) {
+        if (!Sleep.idle(tab, now, settings.sleepAfter)) continue;
+        if ((await trySleep(tab)) === null) count += 1;
+      }
+    } finally { sweeping = false; }
+    return count;
+  }
+
+  /** "Put other tabs to sleep" right now, whatever their age. Says how many slept and how many stayed awake. */
+  async function sleepOthers() {
+    let slept = 0;
+    let kept = 0;
+    for (const tab of tabs.slice()) {
+      if (tab.id === activeId || tab.sleeping || tab.url === NEWTAB) continue;
+      if ((await trySleep(tab)) === null) slept += 1; else kept += 1;
+    }
+    return { slept, kept };
+  }
+
+  async function sleepOthersWithToast() {
+    const { slept, kept } = await sleepOthers();
+    toast(slept ? `${slept} tab${slept === 1 ? '' : 's'} put to sleep${kept ? ` · ${kept} kept awake (loading, playing sound or has typing)` : ''}` : kept ? 'Those tabs are busy, so they stay awake' : 'No other tabs to sleep');
+  }
+
   function reopenClosedTab() {
     const last = closedTabs.pop();
     if (last) createTab(last.url, { index: Math.min(last.index, tabs.length) });
@@ -312,6 +389,7 @@
     const url = toUrl(input);
     if (!url || !tab) return;
     hideSuggestions();
+    tab.sleeping = false;
     if (url === NEWTAB) {
       unmountView(tab);
       Object.assign(tab, { url: NEWTAB, title: 'New Tab', favicon: null, loading: false, error: null });
@@ -421,7 +499,8 @@
       const active = tab.id === activeId;
       node.classList.toggle('active', active);
       node.setAttribute('aria-selected', String(active));
-      node.title = tab.title;
+      node.classList.toggle('sleeping', !!tab.sleeping);
+      node.title = tab.sleeping ? `${tab.title} — sleeping to save memory` : tab.title;
       node.dataset.testid = `tab-${i}`;
       node.querySelector('.tab-close').dataset.testid = `tab-close-${i}`;
       const title = node.querySelector('.tab-title');
@@ -1385,6 +1464,7 @@
     action('Settings', 'Ctrl ,', () => openSettingsPage(), 'preferences options privacy startup search engine');
     action('Privacy & security settings', '', () => openSettingsPage('privacy'), 'trackers https cookies clear data');
     action('Quick settings', '', () => openDrawer('settings'), 'preferences options');
+    action('Put other tabs to sleep', '', sleepOthersWithToast, 'memory saver free ram performance sleeping tabs discard');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
     action('Ask Harx', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
     action('Talk to Harx', 'Ctrl Shift Space', () => Voice.talk(), 'voice speak microphone mic hey aura', 6);
@@ -1457,6 +1537,7 @@
     wirePermissions();
     SettingsPage.init({
       sites: bridge.sites || null,
+      sleep: { stats: () => ({ sleeping: tabs.filter((t) => t.sleeping).length, slept: sleepStats.slept }), others: sleepOthersWithToast },
       settings,
       engines: ENGINES,
       platform: bridge.platform,
@@ -1486,6 +1567,7 @@
         }
       },
     });
+    setInterval(() => { sweepSleep(); }, 30000);
     tickClock();
     setInterval(() => {
       tickClock();
@@ -1503,7 +1585,7 @@
 
   // Small read-only surface for automated UI tests.
   window.__aura = {
-    tabs: () => tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, active: t.id === activeId, loading: t.loading, error: t.error, zoom: t.zoom })),
+    tabs: () => tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, active: t.id === activeId, loading: t.loading, error: t.error, zoom: t.zoom, sleeping: !!t.sleeping, hasView: !!t.view })),
     theme: () => currentTheme && currentTheme.id,
     settings: () => ({ ...settings }),
     effect: () => Effects.type,
@@ -1517,6 +1599,7 @@
       editing: () => Home.editing(),
       normalize: (raw) => Home.normalize(raw),
     },
+    sleep: { sweep: sweepSleep, others: sleepOthers, setLastActive: (id, ms) => { const t = tabs.find((x) => x.id === id); if (t) t.lastActive = ms; } },
     settingsPage: { open: (section) => SettingsPage.open(section), isOpen: () => SettingsPage.isOpen() },
     assistant: { parseQuick: Assistant.parseQuick, ask: Assistant.ask, isOpen: Assistant.isOpen },
     voice: { heard: Voice.heard, state: Voice.state, transcribe: Voice.transcribe, utterance: Voice.utterance },

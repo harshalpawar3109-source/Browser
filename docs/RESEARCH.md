@@ -35,6 +35,7 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 | Per-site permissions with Allow / Block prompt and a list to edit | Chrome | Notifications, location, camera, microphone; remembered per site, listed under Page & site settings |
 | Clear browsing data with a choice of what | Chrome | History, cookies and site data, cache, each ticked separately |
 | Clear data on exit | Chrome, Firefox | "Clear history and site data when Harx starts" (runs at the next start, before tabs open) |
+| Sleep unused tabs (Memory Saver) | Chrome | Performance section: on by default, after 30 min, never-sleep site list, "Sleep other tabs now" |
 | Default page zoom | Chrome, Safari | New tabs open at the chosen size |
 | History in address-bar suggestions can be turned off | Chrome | "Suggest from my history" |
 | Make default browser | all | Opens Windows Default apps (Windows only) |
@@ -42,14 +43,13 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 
 ## Not done yet (candidates, roughly by value)
 
-1. **Sleeping tabs / Memory Saver** to free memory from tabs you have not used.
-2. **Downloads**: a download manager and "ask where to save each file".
-3. **Reader mode** for any article, and **split view** (two pages side by side).
-4. **Tab groups** and a **Private window** that leaves no trace.
-5. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
-6. **Translate page** (could use Harx's own brain, no cloud).
-7. **Password manager** with a master password.
-8. **Per-site zoom memory** and spell-check language choice.
+1. **Downloads**: a download manager and "ask where to save each file".
+2. **Reader mode** for any article, and **split view** (two pages side by side).
+3. **Tab groups** and a **Private window** that leaves no trace.
+4. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
+5. **Translate page** (could use Harx's own brain, no cloud).
+6. **Password manager** with a master password.
+7. **Per-site zoom memory** and spell-check language choice.
 
 ## Sources
 

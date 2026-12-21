@@ -1929,3 +1929,9 @@ body.home-editing #newtab {
 .sp-site-name { flex: 1 1 100%; word-break: break-all; }
 .sp-site-kind { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--dim); }
 .sp-site-kind select { min-width: 90px; height: 30px; }
+
+/* ------------------------------------------------------------------ sleeping tabs */
+.tab.sleeping { opacity: 0.55; }
+.tab.sleeping .tab-title { font-style: italic; }
+.tab.sleeping .tab-favicon { filter: grayscale(1); }
+.tab.sleeping:hover { opacity: 0.85; }
