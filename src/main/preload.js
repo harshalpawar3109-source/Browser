@@ -32,6 +32,17 @@ contextBridge.exposeInMainWorld('aura', {
     onTool: (fn) => ipcRenderer.on('ai:tool', (_e, call) => fn(call)),
     sendToolResult: (id, result) => ipcRenderer.send('ai:tool-result', { id, result }),
   },
+  downloads: {
+    list: () => ipcRenderer.invoke('downloads:list'),
+    act: (id, what, confirmed) => ipcRenderer.invoke('downloads:act', { id, what, confirmed }),
+    clear: () => ipcRenderer.invoke('downloads:clear'),
+    settings: () => ipcRenderer.invoke('downloads:settings'),
+    setSettings: (patch) => ipcRenderer.invoke('downloads:set-settings', patch),
+    chooseFolder: () => ipcRenderer.invoke('downloads:choose-folder'),
+    openFolder: () => ipcRenderer.invoke('downloads:open-folder'),
+    onUpdate: (fn) => ipcRenderer.on('downloads:update', (_e, d) => fn(d)),
+    onRemoved: (fn) => ipcRenderer.on('downloads:removed', (_e, id) => fn(id)),
+  },
   sites: {
     list: () => ipcRenderer.invoke('sites:list'),
     set: (url, kind, value) => ipcRenderer.invoke('sites:set', { url, kind, value }),

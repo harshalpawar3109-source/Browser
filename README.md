@@ -353,6 +353,13 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
   the tab strip. A tab stays awake while it is the one you're on, still loading, playing sound, has text typed
   into a box, or is on a site you list under *Never sleep these sites*. *Sleep other tabs now* (also in the
   Ctrl K palette) does it immediately. Sleeping tabs are saved with your session like any other tab.
+- **Downloads:** the arrow in the toolbar (also *Downloads* in the Ctrl K palette). A download opens the panel
+  and shows progress, speed and time left, with *Pause / Resume / Cancel*, then *Open*, *Show in folder* and
+  *Remove*. A download that breaks says so and offers *Retry*. Files never overwrite each other (`name (1).ext`),
+  names are cleaned so a page cannot write outside your folder, and files that can run code (`.exe`, `.bat`,
+  `.dmg`, scripts...) are marked and ask before opening. The list survives restarts; a file you deleted shows
+  "File moved or deleted". Choose the folder, or *Ask where to save each file*, in Settings → Downloads. A tab
+  that only turned into a download closes itself.
 - **Page & site settings:** default zoom for new tabs, and **site permissions**. When a website asks to show
   notifications, know your location, or use your camera or microphone, a bar at the top asks *Allow* or *Block*
   (✕ means "not now"). The answer is remembered for that site (per web address, so `http` and `https` are separate)

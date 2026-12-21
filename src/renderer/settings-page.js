@@ -12,6 +12,7 @@
     { id: 'startup', title: 'On startup', icon: '⏻' },
     { id: 'privacy', title: 'Privacy & security', icon: '⛨' },
     { id: 'performance', title: 'Performance', icon: '⚡' },
+    { id: 'downloads', title: 'Downloads', icon: '⭳' },
     { id: 'sites', title: 'Page & site settings', icon: '▤' },
     { id: 'default', title: 'Default browser', icon: '★' },
     { id: 'shortcuts', title: 'Keyboard shortcuts', icon: '⌘' },
@@ -120,6 +121,19 @@
         return box;
       } },
 
+      // ---- Downloads
+      { id: 'dlfolder', section: 'downloads', type: 'custom', label: 'Save files to', hint: 'where downloads go unless you choose each time', keywords: 'download location folder directory path', render: () => {
+        const box = el('div', { class: 'sp-folder' });
+        box.append(
+          el('code', { class: 'sp-path', text: dlState.effectiveFolder || '…', 'data-testid': 'dl-path' }),
+          el('button', { class: 'pill-btn ghost', text: 'Change…', 'data-testid': 'dl-change', onclick: async () => { const r = await ctx.downloads.chooseFolder(); if (r) { dlState = r; render(); } } }),
+          dlState.folder ? el('button', { class: 'pill-btn ghost', text: 'Use default', 'data-testid': 'dl-default', onclick: async () => { dlState = await ctx.downloads.setSettings({ folder: '' }); render(); } }) : null,
+        );
+        return box;
+      } },
+      { id: 'dlask', section: 'downloads', type: 'toggle', label: 'Ask where to save each file', hint: 'a Save dialog opens for every download', get: () => dlState.askWhere, set: async (v) => { dlState = await ctx.downloads.setSettings({ askWhere: v }); render(); }, keywords: 'download save dialog prompt' },
+      { id: 'dlopen', section: 'downloads', type: 'button', label: 'Open the downloads folder', button: 'Open folder', run: () => ctx.downloads.openFolder(), keywords: 'download files explorer finder' },
+
       // ---- Page & site settings
       { id: 'zoom', section: 'sites', type: 'select', label: 'Default page zoom', hint: 'new tabs open at this size', options: ZOOM_OPTIONS, get: () => String(s.defaultZoom), set: (v) => set('defaultZoom', Number(v)), keywords: 'font size magnify accessibility larger' },
 
@@ -142,6 +156,11 @@
   }
 
   /* ----------------------------------------------------------------- privacy bridge */
+  let dlState = { folder: '', askWhere: false, effectiveFolder: '' };
+  async function refreshDownloads(rerender = true) {
+    if (ctx.downloads) { try { dlState = (await ctx.downloads.settings()) || dlState; } catch { /* keep */ } }
+    if (rerender) render();
+  }
   async function refreshPrivacy(rerender = true) {
     if (ctx.privacy) {
       try { privacyState = { ...privacyState, ...(await ctx.privacy.get()) }; } catch { /* keep what we have */ }
@@ -329,7 +348,8 @@
     render();
     refreshPrivacy(true);
     refreshSites(true);
-    setTimeout(() => root.querySelector('.sp-search').focus(), 30);
+    refreshDownloads(true);
+    root.querySelector('.sp-search').focus(); // right away: a delayed focus could steal it from a field you already clicked
   }
   function close() {
     if (root) root.hidden = true;

@@ -47,6 +47,9 @@
       <button class="icon-btn theme-btn" id="btn-themes" data-testid="btn-themes" title="Themes (Ctrl+Shift+K)" aria-label="Themes">
         <span class="theme-btn-glyph" id="theme-glyph"></span>
       </button>
+      <button class="icon-btn dl-btn" id="btn-downloads" data-testid="btn-downloads" title="Downloads" aria-label="Downloads" aria-haspopup="dialog">
+        <span class="dl-badge" id="dl-badge" data-testid="dl-badge" hidden></span>
+      </button>
       <button class="icon-btn" id="btn-settings" data-testid="btn-settings" title="Settings" aria-label="Settings"></button>
       <button class="icon-btn profile-btn" id="btn-profile" data-testid="btn-profile" title="Accounts &amp; profiles" aria-label="Accounts and profiles"></button>
     </nav>
@@ -236,6 +239,18 @@
     </div>
   </aside>
 
+  <div id="dl-panel" data-testid="dl-panel" role="dialog" aria-label="Downloads" hidden>
+    <div class="dl-head">
+      <b>Downloads</b>
+      <span class="dl-head-actions">
+        <button class="pill-btn ghost" id="dl-folder" data-testid="dl-folder">Open folder</button>
+        <button class="pill-btn ghost" id="dl-clear" data-testid="dl-clear">Clear finished</button>
+      </span>
+    </div>
+    <ul id="dl-list" data-testid="dl-list"></ul>
+    <p id="dl-empty" class="dl-empty" data-testid="dl-empty">Nothing downloaded yet.</p>
+  </div>
+
   <div id="perm-bar" data-testid="perm-bar" role="alertdialog" aria-live="assertive" hidden>
     <span id="perm-text" data-testid="perm-text"></span>
     <button class="pill-btn" id="perm-allow" data-testid="perm-allow">Allow</button>
@@ -250,6 +265,7 @@
   <script src="themes.js"></script>
   <script src="effects.js"></script>
   <script src="home.js"></script>
+  <script src="downloads.js"></script>
   <script src="sleep.js"></script>
   <script src="settings-page.js"></script>
   <script src="dashboard.js"></script>

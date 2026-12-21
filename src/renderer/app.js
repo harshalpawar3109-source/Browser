@@ -18,12 +18,13 @@
   const Home = window.AuraHome;
   const SettingsPage = window.AuraSettingsPage;
   const Sleep = window.AuraSleep;
+  const Downloads = window.AuraDownloads;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
     platform: 'web',
     minimize() {}, toggleMaximize() {}, close() {}, toggleFullscreen() {}, openExternal() {},
-    clearBrowsingData: async () => true, newWindow: null, privacy: null, sites: null, openDefaultApps() {},
+    clearBrowsingData: async () => true, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
     onWindowState() {}, onOpenTab() {}, onCommand() {},
   };
 
@@ -242,7 +243,7 @@
       renderTabs();
       if (isActive()) updateChrome();
     };
-    wv.addEventListener('did-navigate', (e) => { tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
+    wv.addEventListener('did-navigate', (e) => { tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
     wv.addEventListener('did-navigate-in-page', onNavigate);
     wv.addEventListener('page-title-updated', (e) => {
       tab.title = e.title || hostOf(tab.url);
@@ -1102,6 +1103,17 @@
     $('#scrim').addEventListener('click', closeDrawer);
   }
 
+  /* ------------------------------------------------------------ downloads taking over a tab */
+  // Typing a file's address in a new tab starts a download and leaves nothing to show: close that empty tab, like Chrome.
+  function downloadStarted(d) {
+    const tab = tabs.find((t) => {
+      try { return t.view && d.sourceId && t.view.getWebContentsId() === d.sourceId; } catch { return false; }
+    });
+    if (!tab || tab.committed || tab.url === NEWTAB) return; // a page that was showing stays; only an empty one goes
+    closeTab(tab.id);
+    closedTabs.pop(); // an empty tab is not worth "reopen closed tab"
+  }
+
   /* ------------------------------------------------------------ site permission prompts */
   // A website asked for notifications, location, camera or microphone and has no saved Allow/Block yet.
   const PERM_WORDS = { notifications: 'show notifications', location: 'know your location', camera: 'use your camera', microphone: 'use your microphone' };
@@ -1464,6 +1476,7 @@
     action('Settings', 'Ctrl ,', () => openSettingsPage(), 'preferences options privacy startup search engine');
     action('Privacy & security settings', '', () => openSettingsPage('privacy'), 'trackers https cookies clear data');
     action('Quick settings', '', () => openDrawer('settings'), 'preferences options');
+    if (bridge.downloads) action('Downloads', '', () => Downloads.show(true), 'files download manager folder progress');
     action('Put other tabs to sleep', '', sleepOthersWithToast, 'memory saver free ram performance sleeping tabs discard');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
     action('Ask Harx', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
@@ -1535,7 +1548,10 @@
       hostOf,
     });
     wirePermissions();
+    if (bridge.downloads) Downloads.init({ bridge: bridge.downloads, toast, icon: Icons.download, onStart: downloadStarted });
+    else $('#btn-downloads').hidden = true;
     SettingsPage.init({
+      downloads: bridge.downloads || null,
       sites: bridge.sites || null,
       sleep: { stats: () => ({ sleeping: tabs.filter((t) => t.sleeping).length, slept: sleepStats.slept }), others: sleepOthersWithToast },
       settings,

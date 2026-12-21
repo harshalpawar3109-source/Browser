@@ -3,6 +3,7 @@
 const fs = require('fs');
 const privacy = require('./privacy');
 const sites = require('./sites');
+const downloads = require('./downloads');
 const path = require('path');
 const { app, BrowserWindow, ipcMain, session, shell, systemPreferences } = require('electron');
 const { registerResourceScheme, serveResources } = require('./resources');
@@ -312,6 +313,15 @@ function hardenSession(ses) {
   });
   // Privacy settings: tracker blocking and HTTPS-only. The chrome's own pages (file://) are never touched.
   ses.webRequest.onBeforeRequest((details, callback) => callback(privacy.beforeRequest(details)));
+  // Files pages download go through the download manager (one handler per session, even if hardened twice).
+  if (!downloadSessions.has(ses)) {
+    downloadSessions.add(ses);
+    downloads.rememberSession(ses);
+    ses.on('will-download', (_e, item, wc) => {
+      const host = wc && wc.hostWebContents ? BrowserWindow.fromWebContents(wc.hostWebContents) : null;
+      downloads.handle(item, ses, host || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0] || null, wc ? wc.id : 0);
+    });
+  }
   // Notifications, location, camera and microphone are decided per site: a saved Allow/Block wins, otherwise the
   // person is asked in the browser window. Harx's own window gets the microphone (audio only) for the voice
   // assistant. Everything else is denied, except full screen and copying to the clipboard.
@@ -379,6 +389,30 @@ ipcMain.handle('sites:list', (e) => (isChromeWindow(e.sender) ? sites.list() : [
 ipcMain.handle('sites:set', (e, { url, kind, value } = {}) => (isChromeWindow(e.sender) ? sites.set(url, kind, value) : false));
 ipcMain.handle('sites:remove', (e, url) => (isChromeWindow(e.sender) ? sites.remove(url) : false));
 ipcMain.handle('sites:clear', (e) => { if (isChromeWindow(e.sender)) sites.clear(); return true; });
+const downloadSessions = new WeakSet();
+
+ipcMain.handle('downloads:list', (e) => (isChromeWindow(e.sender) ? downloads.list() : []));
+ipcMain.handle('downloads:act', (e, { id, what, confirmed } = {}) => {
+  if (!isChromeWindow(e.sender) || typeof id !== 'string') return false;
+  const entry = downloads.find(id);
+  // Files that can run code are only opened after the person confirmed in the panel.
+  if (what === 'open' && entry && entry.risky && confirmed !== true) return false;
+  return downloads.act(id, what, { shell });
+});
+ipcMain.handle('downloads:clear', (e) => { if (isChromeWindow(e.sender)) downloads.clearFinished(); return true; });
+ipcMain.handle('downloads:settings', (e) => (isChromeWindow(e.sender) ? downloads.getSettings() : null));
+ipcMain.handle('downloads:set-settings', (e, patch) => (isChromeWindow(e.sender) ? downloads.setSettings(patch) : null));
+ipcMain.handle('downloads:choose-folder', async (e) => {
+  if (!isChromeWindow(e.sender)) return null;
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const picked = await require('electron').dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: downloads.getSettings().effectiveFolder });
+  return picked.canceled || !picked.filePaths[0] ? downloads.getSettings() : downloads.setSettings({ folder: picked.filePaths[0] });
+});
+ipcMain.handle('downloads:open-folder', async (e) => {
+  if (!isChromeWindow(e.sender)) return false;
+  return (await shell.openPath(downloads.getSettings().effectiveFolder)) === '';
+});
+
 app.on('session-created', hardenSession);
 
 function isChromeWindow(wc) {
@@ -404,6 +438,14 @@ app.whenReady().then(() => {
   if (!primary) return; // this copy only handed its link to the running Harx
   privacy.init(app.getPath('userData'));
   sites.init(app.getPath('userData'));
+  downloads.init({
+    userDataDir: app.getPath('userData'),
+    downloadsDir: app.getPath('downloads'),
+    send: (win, channel, payload) => {
+      const targets = win && !win.isDestroyed() ? [win] : BrowserWindow.getAllWindows();
+      targets.forEach((w) => { if (!w.isDestroyed()) w.webContents.send(channel, payload); });
+    },
+  });
   hardenSession(session.defaultSession);
   serveResources(session.defaultSession);
   registerAiIpc();
