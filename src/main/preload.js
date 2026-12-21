@@ -9,7 +9,8 @@ contextBridge.exposeInMainWorld('aura', {
   close: () => ipcRenderer.send('win:close'),
   toggleFullscreen: () => ipcRenderer.send('win:toggle-fullscreen'),
   openExternal: (url) => ipcRenderer.send('shell:open-external', url),
-  clearBrowsingData: (partition) => ipcRenderer.invoke('browser:clear-data', partition),
+  clearBrowsingData: (partition, what) => ipcRenderer.invoke('browser:clear-data', partition, what),
+  openDefaultApps: () => ipcRenderer.send('shell:open-default-apps'),
   newWindow: (profile, url) => ipcRenderer.send('win:new', { profile, url }),
   onWindowState: (fn) => ipcRenderer.on('win:state', (_e, state) => fn(state)),
   onOpenTab: (fn) => ipcRenderer.on('browser:open-tab', (_e, url) => fn(url)),
@@ -30,6 +31,11 @@ contextBridge.exposeInMainWorld('aura', {
     onAction: (fn) => ipcRenderer.on('ai:action', (_e, action) => fn(action)),
     onTool: (fn) => ipcRenderer.on('ai:tool', (_e, call) => fn(call)),
     sendToolResult: (id, result) => ipcRenderer.send('ai:tool-result', { id, result }),
+  },
+  privacy: {
+    get: () => ipcRenderer.invoke('privacy:get'),
+    set: (patch) => ipcRenderer.invoke('privacy:set', patch),
+    startupClear: (profile) => ipcRenderer.invoke('privacy:startup-clear', profile),
   },
   voice: {
     micAccess: () => ipcRenderer.invoke('voice:mic-access'),

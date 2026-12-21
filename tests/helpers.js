@@ -14,7 +14,7 @@ async function launch({ profileDir, args: extraArgs = [], env = {} } = {}) {
   args.push(...extraArgs);
   const app = await electron.launch({ args, env: { ...process.env, AURA_USER_DATA: userData, ...env } });
   const page = await app.firstWindow();
-  await page.waitForFunction(() => window.__aura && window.__aura.theme());
+  await page.waitForFunction(() => window.__aura && window.__aura.theme() && window.__aura.tabs().length > 0);
   return { app, page, userData };
 }
 

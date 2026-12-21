@@ -232,6 +232,7 @@ page with retry, session restore, pop-ups open as tabs, full-screen video, and a
 | Ctrl D | Bookmark page (right-click a bookmark to remove) |
 | Ctrl + / − / 0 | Zoom |
 | Alt ← / Alt → | Back / forward |
+| Ctrl , | Settings |
 | Ctrl K | Command palette |
 | Ctrl Shift K | Theme gallery |
 | Ctrl Shift Z | Zen mode |
@@ -336,6 +337,20 @@ npm test
 
 On a headless Linux box, wrap it in a virtual display: `xvfb-run -a npm test`.
 `node scripts/screenshots.js` regenerates the images in `docs/screenshots`.
+
+## Settings
+
+Press **Ctrl ,** (or the gear, then *All settings…*). Like Chrome, there is a list of sections on the left and a
+search box that finds any setting in any section: You, Appearance, Search & address bar, On startup,
+Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, About & reset.
+
+- **On startup:** new tab, continue where you left off, or open pages you list.
+- **Privacy & security** (ideas from Safari and Chrome): a *Privacy report* counting blocked trackers, ad and
+  tracker blocking (on by default), HTTPS-only mode, Global Privacy Control and Do Not Track, a default for site
+  notifications, clearing history, cookies and cache separately, and clearing everything at start-up.
+- **Page & site settings:** default zoom for new tabs.
+
+The research behind it, and what is still on the list, is in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Privacy
 

@@ -16,12 +16,13 @@
   const Palette = window.AuraPalette;
   const Autofill = window.AuraAutofill;
   const Home = window.AuraHome;
+  const SettingsPage = window.AuraSettingsPage;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
     platform: 'web',
     minimize() {}, toggleMaximize() {}, close() {}, toggleFullscreen() {}, openExternal() {},
-    clearBrowsingData: async () => true, newWindow: null,
+    clearBrowsingData: async () => true, newWindow: null, privacy: null, openDefaultApps() {},
     onWindowState() {}, onOpenTab() {}, onCommand() {},
   };
 
@@ -61,6 +62,10 @@
     dashboard: true,
     city: '',
     name: '',
+    startup: 'restore', // 'restore' | 'newtab' | 'pages'
+    startupPages: '',
+    defaultZoom: 1,
+    suggestHistory: true,
     ...window.AuraStyle.DEFAULTS,
   };
   const DEFAULT_LINKS = [
@@ -172,7 +177,7 @@
       view: null,
       ready: false,
       error: null,
-      zoom: 1,
+      zoom: Number(settings.defaultZoom) > 0 ? Number(settings.defaultZoom) : 1,
     };
     if (typeof index === 'number') tabs.splice(index, 0, tab);
     else tabs.push(tab);
@@ -510,7 +515,7 @@
     const seen = new Set([first.url]);
     const pool = [
       ...bookmarks.map((b) => ({ ...b, kind: 'bookmark' })),
-      ...history.map((h) => ({ ...h, kind: 'history' })),
+      ...(settings.suggestHistory ? history : []).map((h) => ({ ...h, kind: 'history' })),
     ];
     const matches = [];
     for (const item of pool) {
@@ -888,6 +893,53 @@
     document.body.classList.toggle('fx-over', settings.effects && settings.overPages);
   }
 
+  /* One place that applies a setting from the full settings page: save it, then do whatever it changes. */
+  function applySetting(key, value) {
+    if (!(key in DEFAULT_SETTINGS)) return;
+    settings[key] = value;
+    saveSettings();
+    switch (key) {
+      case 'name': tickClock(); break;
+      case 'auto':
+        applyTheme(effectiveThemeId());
+        toast(value === 'off' ? 'Automatic theme off' : `Now following ${{ season: 'the seasons', daytime: 'the time of day', weather: 'the weather outside' }[value]}`);
+        break;
+      case 'city': Dashboard.render(); Dashboard.refreshWeather(true); break;
+      case 'effects':
+      case 'intensity': Effects.set(currentTheme.effect.type, { enabled: settings.effects, intensity: settings.intensity }); applyFxPlacement(); break;
+      case 'overPages': applyFxPlacement(); break;
+      case 'bookmarksBar': renderBookmarks(); break;
+      case 'dashboard': Dashboard.render(); Home.renderPane(); break;
+      case 'engine': $('#nt-engine').textContent = (ENGINES[settings.engine] || ENGINES.duckduckgo).name; break;
+      default: break;
+    }
+    syncDrawerSettings();
+  }
+
+  function resetSettings() {
+    const keep = ['theme', 'home', ...Object.keys(window.AuraStyle.DEFAULTS)]; // look-and-feel choices made in their own panes stay
+    Object.keys(DEFAULT_SETTINGS).filter((k) => !keep.includes(k)).forEach((k) => {
+      const d = DEFAULT_SETTINGS[k];
+      settings[k] = d && typeof d === 'object' ? JSON.parse(JSON.stringify(d)) : d;
+    });
+    saveSettings();
+    applyTheme(effectiveThemeId());
+    applyFxPlacement();
+    renderBookmarks();
+    Dashboard.render();
+    tickClock();
+    syncDrawerSettings();
+  }
+
+  /** Clear browsing data for this profile: any of history, cookies (signs you out) and cache. */
+  async function clearData(what) {
+    if (what.includes('history')) { history = []; store.set('history', []); }
+    if (what.includes('cookies') || what.includes('cache')) await bridge.clearBrowsingData(Profiles.partition, what.filter((w) => w !== 'history'));
+  }
+
+  let syncDrawerSettings = () => {};
+  const openSettingsPage = (section) => SettingsPage.open(section);
+
   function wireSettings() {
     const engineSel = $('#set-engine');
     engineSel.replaceChildren(...Object.entries(ENGINES).map(([k, v]) => el('option', { value: k, text: v.name })));
@@ -907,6 +959,7 @@
       $('#nt-engine').textContent = (ENGINES[settings.engine] || ENGINES.duckduckgo).name;
     };
     sync();
+    syncDrawerSettings = sync;
 
     $('#set-name').addEventListener('input', (e) => { settings.name = e.target.value.trim(); saveSettings(); tickClock(); });
     $('#set-auto').addEventListener('change', (e) => {
@@ -964,6 +1017,7 @@
       toast('History, cookies and cache cleared');
     });
 
+    $('#set-all').addEventListener('click', () => { closeDrawer(); openSettingsPage(); });
     $$('.drawer-head .seg-btn').forEach((b) => b.addEventListener('click', () => openDrawer(b.dataset.pane)));
     $('#drawer-close').addEventListener('click', closeDrawer);
     $('#scrim').addEventListener('click', closeDrawer);
@@ -1038,6 +1092,7 @@
       case 'bookmark': toggleBookmark(); break;
       case 'next-tab': cycleTab(1); break;
       case 'prev-tab': cycleTab(-1); break;
+      case 'settings': SettingsPage.isOpen() ? SettingsPage.close() : openSettingsPage(); break;
       case 'themes': drawerOpen() ? closeDrawer() : openDrawer('themes'); break;
       case 'customize-home': customizeHome(); break;
       case 'palette': closeDrawer(); Palette.toggle(); break;
@@ -1070,6 +1125,7 @@
     const k = e.key.toLowerCase();
     if (ctrl && e.shiftKey && k === 't') return 'reopen-tab';
     if (ctrl && e.shiftKey && k === 'k') return 'themes';
+    if (ctrl && !e.shiftKey && k === ',') return 'settings';
     if (ctrl && e.shiftKey && k === 'z') return 'zen';
     if (ctrl && !e.shiftKey && k === 'k') return 'palette';
     if (ctrl && !e.shiftKey && k === 'j') return 'assistant';
@@ -1144,10 +1200,17 @@
   function restoreSession(initial) {
     const session = store.get('session', null);
     const urls = session && Array.isArray(session.urls) ? session.urls.filter((u) => typeof u === 'string') : [];
-    if (urls.some((u) => u !== NEWTAB)) {
+    const startup = ['restore', 'newtab', 'pages'].includes(settings.startup) ? settings.startup : 'restore';
+    const pages = startup === 'pages'
+      ? String(settings.startupPages || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => ({ l, u: toUrl(l) })).filter(({ l, u }) => u && /^https?:/i.test(u) && u !== searchUrl(l)).map(({ u }) => u).slice(0, 12)
+      : [];
+    if (startup === 'restore' && urls.some((u) => u !== NEWTAB)) {
       urls.forEach((u) => createTab(u, { activate: false }));
       const idx = Math.max(0, Math.min(tabs.length - 1, session.active | 0));
       activateTab(tabs[idx].id);
+      if (initial) createTab(initial);
+    } else if (pages.length) {
+      pages.forEach((u, i) => createTab(u, { activate: i === 0 }));
       if (initial) createTab(initial);
     } else createTab(initial || NEWTAB);
   }
@@ -1288,7 +1351,9 @@
     action('Style studio', 'Layout, corners, accent, sound', () => openDrawer('style'), 'customize appearance');
     action('Customize home', 'Widgets, their look and order', customizeHome, 'new tab home screen widgets dashboard edit layout');
     action('Add an account', 'Google, Microsoft, any email', () => { openDrawer('accounts'); }, 'sign in login gmail outlook profile');
-    action('Settings', '', () => openDrawer('settings'), 'preferences options');
+    action('Settings', 'Ctrl ,', () => openSettingsPage(), 'preferences options privacy startup search engine');
+    action('Privacy & security settings', '', () => openSettingsPage('privacy'), 'trackers https cookies clear data');
+    action('Quick settings', '', () => openDrawer('settings'), 'preferences options');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
     action('Ask Harx', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
     action('Talk to Harx', 'Ctrl Shift Space', () => Voice.talk(), 'voice speak microphone mic hey aura', 6);
@@ -1358,6 +1423,18 @@
       searchUrl,
       hostOf,
     });
+    SettingsPage.init({
+      settings,
+      engines: ENGINES,
+      platform: bridge.platform,
+      privacy: bridge.privacy || null,
+      update: applySetting,
+      resetSettings,
+      clearData,
+      toast,
+      openDrawer,
+      openDefaultApps: () => bridge.openDefaultApps && bridge.openDefaultApps(),
+    });
     renderProfileButton();
     renderAccounts();
     Dashboard.init({
@@ -1386,7 +1463,9 @@
     }, 1000);
 
     const initial = new URLSearchParams(location.search).get('url');
-    restoreSession(initial);
+    // "Clear history and site data when Harx starts": done before any tab loads, once per profile per launch.
+    const wipe = bridge.privacy ? bridge.privacy.startupClear(Profiles.currentId).catch(() => false) : Promise.resolve(false);
+    wipe.then((clear) => (clear ? (store.set('session', null), clearData(['history', 'cookies', 'cache'])) : null)).catch(() => {}).then(() => restoreSession(initial));
   }
 
   // Small read-only surface for automated UI tests.
@@ -1405,6 +1484,7 @@
       editing: () => Home.editing(),
       normalize: (raw) => Home.normalize(raw),
     },
+    settingsPage: { open: (section) => SettingsPage.open(section), isOpen: () => SettingsPage.isOpen() },
     assistant: { parseQuick: Assistant.parseQuick, ask: Assistant.ask, isOpen: Assistant.isOpen },
     voice: { heard: Voice.heard, state: Voice.state, transcribe: Voice.transcribe, utterance: Voice.utterance },
   };

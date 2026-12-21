@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const privacy = require('./privacy');
 const path = require('path');
 const { app, BrowserWindow, ipcMain, session, shell, systemPreferences } = require('electron');
 const { registerResourceScheme, serveResources } = require('./resources');
@@ -123,6 +124,7 @@ for (let i = 1; i <= 9; i++) PAGE_SHORTCUTS[`ctrl+${i}`] = `tab-${i}`;
 PAGE_SHORTCUTS['ctrl+k'] = 'palette';
 PAGE_SHORTCUTS['ctrl+shift+z'] = 'zen';
 PAGE_SHORTCUTS['ctrl+j'] = 'assistant';
+PAGE_SHORTCUTS['ctrl+,'] = 'settings';
 PAGE_SHORTCUTS['ctrl+shift+ '] = 'talk';
 
 function acceleratorFor(input) {
@@ -269,11 +271,27 @@ ipcMain.on('shell:open-external', (_e, url) => {
   } catch { /* ignore malformed */ }
 });
 ipcMain.on('win:new', (_e, { profile, url } = {}) => createWindow({ profile, url }));
-ipcMain.handle('browser:clear-data', async (_e, partition) => {
+ipcMain.handle('browser:clear-data', async (_e, partition, what) => {
   const ses = session.fromPartition(PARTITION_RE.test(partition || '') ? partition : 'persist:aura');
-  await ses.clearStorageData();
-  await ses.clearCache();
+  // `what` picks 'cookies' (cookies, logins and other site data) and/or 'cache'; with nothing given, both.
+  const picks = Array.isArray(what) ? what.filter((w) => w === 'cookies' || w === 'cache') : ['cookies', 'cache'];
+  if (picks.includes('cookies')) await ses.clearStorageData();
+  if (picks.includes('cache')) await ses.clearCache();
   return true;
+});
+ipcMain.on('shell:open-default-apps', () => {
+  if (process.platform === 'win32') shell.openExternal('ms-settings:defaultapps');
+});
+
+ipcMain.handle('privacy:get', () => ({ ...privacy.get(), ...privacy.report() }));
+ipcMain.handle('privacy:set', (_e, patch) => ({ ...privacy.set(patch), ...privacy.report() }));
+// "Clear everything when Harx starts": each profile asks once per launch, and the answer is yes only if the setting is on.
+const startupCleared = new Set();
+ipcMain.handle('privacy:startup-clear', (_e, profile) => {
+  const key = String(profile || 'default');
+  if (startupCleared.has(key)) return false;
+  startupCleared.add(key);
+  return privacy.get().clearOnQuit;
 });
 
 // Every profile gets its own session (cookies, logins, cache). Give each the same rules.
@@ -282,14 +300,17 @@ function hardenSession(ses) {
   // Request headers: every request to a sign-in host carries the real UA (redirects and sub-requests too).
   // A page load anywhere else gets the clean UA, even right after leaving a sign-in page.
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    const headers = privacy.decorateHeaders(details.requestHeaders);
     if (isSignInUrl(details.url)) {
-      callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': ELECTRON_UA } });
+      callback({ requestHeaders: { ...headers, 'User-Agent': ELECTRON_UA } });
     } else if (details.resourceType === 'mainFrame' || details.resourceType === 'subFrame') {
-      callback({ requestHeaders: { ...details.requestHeaders, 'User-Agent': CLEAN_UA } });
+      callback({ requestHeaders: { ...headers, 'User-Agent': CLEAN_UA } });
     } else {
-      callback({});
+      callback({ requestHeaders: headers });
     }
   });
+  // Privacy settings: tracker blocking and HTTPS-only. The chrome's own pages (file://) are never touched.
+  ses.webRequest.onBeforeRequest((details, callback) => callback(privacy.beforeRequest(details)));
   // Deny permission prompts we don't surface in the UI yet (camera, geolocation...). The microphone is only
   // for Harx's own window (the voice assistant), audio only; web pages in tabs never get it.
   ses.setPermissionRequestHandler((wc, permission, callback, details = {}) => {
@@ -298,7 +319,11 @@ function hardenSession(ses) {
       callback(isChromeWindow(wc) && types.length > 0 && types.every((t) => t === 'audio'));
       return;
     }
-    callback(['fullscreen', 'clipboard-sanitized-write', 'notifications'].includes(permission));
+    if (permission === 'notifications') {
+      callback(privacy.allowNotifications());
+      return;
+    }
+    callback(['fullscreen', 'clipboard-sanitized-write'].includes(permission));
   });
 }
 app.on('session-created', hardenSession);
@@ -324,6 +349,7 @@ ipcMain.handle('voice:mic-access', async (e) => {
 
 app.whenReady().then(() => {
   if (!primary) return; // this copy only handed its link to the running Harx
+  privacy.init(app.getPath('userData'));
   hardenSession(session.defaultSession);
   serveResources(session.defaultSession);
   registerAiIpc();

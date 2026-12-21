@@ -1,0 +1,282 @@
+/* Harx settings page: one full-page place for every setting.
+   Layout borrowed from Chrome (a left list of sections, a search box that filters every setting across all
+   sections) and Safari (a privacy report, tracking protection explained in plain words, "what happens at start").
+   Every row is declared once in ROWS; the sidebar, search and tests all read from that list. */
+(function () {
+  'use strict';
+
+  const SECTIONS = [
+    { id: 'you', title: 'You', icon: '◉' },
+    { id: 'appearance', title: 'Appearance', icon: '◐' },
+    { id: 'search', title: 'Search & address bar', icon: '⌕' },
+    { id: 'startup', title: 'On startup', icon: '⏻' },
+    { id: 'privacy', title: 'Privacy & security', icon: '⛨' },
+    { id: 'sites', title: 'Page & site settings', icon: '▤' },
+    { id: 'default', title: 'Default browser', icon: '★' },
+    { id: 'shortcuts', title: 'Keyboard shortcuts', icon: '⌘' },
+    { id: 'about', title: 'About & reset', icon: 'ⓘ' },
+  ];
+
+  const AUTO_OPTIONS = [
+    ['off', 'Off — keep my pick'],
+    ['season', 'Follow the seasons'],
+    ['daytime', 'Follow the time of day'],
+    ['weather', 'Follow the weather outside'],
+  ];
+  const STARTUP_OPTIONS = [
+    ['restore', 'Continue where I left off'],
+    ['newtab', 'Open the New Tab page'],
+    ['pages', 'Open specific pages'],
+  ];
+  const ZOOM_OPTIONS = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((z) => [String(z), `${Math.round(z * 100)}%`]);
+  const SHORTCUTS = [
+    ['Ctrl T / W', 'New / close tab'], ['Ctrl Shift T', 'Reopen closed tab'], ['Ctrl L', 'Focus address bar'],
+    ['Ctrl Tab', 'Next tab (Shift for previous)'], ['Ctrl 1–9', 'Jump to tab'], ['Ctrl F', 'Find in page'],
+    ['Ctrl D', 'Bookmark page'], ['Ctrl + / − / 0', 'Zoom'], ['Ctrl K', 'Command palette'],
+    ['Ctrl J', 'Ask Harx'], ['Ctrl ,', 'Settings'], ['Ctrl Shift K', 'Theme gallery'],
+    ['Ctrl Shift Z', 'Zen mode'], ['F11', 'Full screen'],
+  ];
+
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'text') node.textContent = v;
+      else if (k === 'class') node.className = v;
+      else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of [].concat(children)) if (c) node.append(c);
+    return node;
+  }
+
+  let ctx = null;
+  let root = null;
+  let active = 'you';
+  let query = '';
+  let privacyState = { blockTrackers: true, httpsOnly: false, globalPrivacyControl: true, doNotTrack: false, notifications: 'allow', clearOnQuit: false, blocked: 0, upgraded: 0 };
+
+  /* ----------------------------------------------------------------- rows */
+  // type: toggle | select | text | textarea | button | info | custom
+  function rows() {
+    const s = ctx.settings;
+    const set = (key, value) => ctx.update(key, value);
+    const priv = (key, value) => setPrivacy({ [key]: value });
+    return [
+      // ---- You
+      { id: 'name', section: 'you', type: 'text', label: 'Your name', hint: 'for the new-tab greeting', get: () => s.name, set: (v) => set('name', v.trim()), keywords: 'greeting profile' },
+      { id: 'accounts', section: 'you', type: 'button', label: 'Accounts & profiles', hint: 'sign in with Google, Microsoft or any email; each profile keeps its own logins', button: 'Manage…', run: () => ctx.openDrawer('accounts'), keywords: 'google microsoft email autofill sign in login' },
+
+      // ---- Appearance
+      { id: 'themes', section: 'appearance', type: 'button', label: 'Theme', hint: 'every theme re-skins the whole browser', button: 'Open theme gallery', run: () => ctx.openDrawer('themes'), keywords: 'snow frost colour look dark light' },
+      { id: 'auto', section: 'appearance', type: 'select', label: 'Automatic theme', options: AUTO_OPTIONS, get: () => s.auto, set: (v) => set('auto', v), keywords: 'season weather time of day' },
+      { id: 'city', section: 'appearance', type: 'text', label: 'Weather city', hint: 'free via Open-Meteo, no account', placeholder: 'e.g. Pune', get: () => s.city, set: (v) => set('city', v.trim()), keywords: 'location' },
+      { id: 'style', section: 'appearance', type: 'button', label: 'Style Studio', hint: 'tab layout, density, fonts and glass', button: 'Open Style', run: () => ctx.openDrawer('style'), keywords: 'vertical tabs layout font glass blur density' },
+      { id: 'effects', section: 'appearance', type: 'toggle', label: 'Ambient effects', hint: 'snow, rain, aurora behind the glass', get: () => s.effects, set: (v) => set('effects', v), keywords: 'animation motion particles' },
+      { id: 'overpages', section: 'appearance', type: 'toggle', label: 'Effects over web pages', get: () => s.overPages, set: (v) => set('overPages', v), keywords: 'snow on everything' },
+      { id: 'bookmarksbar', section: 'appearance', type: 'toggle', label: 'Show bookmarks bar', get: () => s.bookmarksBar, set: (v) => set('bookmarksBar', v), keywords: 'favorites' },
+      { id: 'dashboard', section: 'appearance', type: 'toggle', label: 'New-tab dashboard', hint: 'weather, focus, stats', get: () => s.dashboard, set: (v) => set('dashboard', v), keywords: 'widgets home new tab' },
+      { id: 'customizehome', section: 'appearance', type: 'button', label: 'Customize home screen', hint: 'show, hide and restyle widgets', button: 'Customize…', run: () => ctx.openDrawer('home'), keywords: 'widgets new tab' },
+
+      // ---- Search & address bar
+      { id: 'engine', section: 'search', type: 'select', label: 'Search engine', hint: 'used when you type a search in the address bar', options: Object.entries(ctx.engines).map(([k, v]) => [k, v.name]), get: () => s.engine, set: (v) => set('engine', v), keywords: 'google duckduckgo bing brave startpage' },
+      { id: 'suggest', section: 'search', type: 'toggle', label: 'Suggest from my history', hint: 'show matching pages you visited while you type', get: () => s.suggestHistory, set: (v) => set('suggestHistory', v), keywords: 'autocomplete address bar omnibox' },
+
+      // ---- On startup
+      { id: 'startup', section: 'startup', type: 'select', label: 'When Harx opens', options: STARTUP_OPTIONS, get: () => s.startup, set: (v) => set('startup', v), keywords: 'restore tabs session homepage' },
+      { id: 'startuppages', section: 'startup', type: 'textarea', label: 'Pages to open', hint: 'one address per line; used by “Open specific pages”', placeholder: 'https://example.com', get: () => s.startupPages, set: (v) => set('startupPages', v), keywords: 'homepage' },
+
+      // ---- Privacy & security
+      { id: 'report', section: 'privacy', type: 'custom', label: 'Privacy report', hint: 'what Harx kept off your back since it started', keywords: 'trackers blocked count safari', render: () => {
+        const box = el('div', { class: 'sp-report', 'data-testid': 'privacy-report' });
+        box.append(
+          el('div', { class: 'sp-stat' }, [el('b', { text: String(privacyState.blocked), 'data-testid': 'privacy-blocked' }), el('span', { text: 'trackers blocked' })]),
+          el('div', { class: 'sp-stat' }, [el('b', { text: String(privacyState.upgraded), 'data-testid': 'privacy-upgraded' }), el('span', { text: 'pages upgraded to HTTPS' })]),
+          el('button', { class: 'pill-btn ghost', text: 'Refresh', 'data-testid': 'privacy-refresh', onclick: () => refreshPrivacy(true) }),
+        );
+        return box;
+      } },
+      { id: 'trackers', section: 'privacy', type: 'toggle', label: 'Block ads and trackers', hint: 'stops known advertising and cross-site tracking hosts from loading inside pages', get: () => privacyState.blockTrackers, set: (v) => priv('blockTrackers', v), keywords: 'tracking prevention adblock itp' },
+      { id: 'httpsonly', section: 'privacy', type: 'toggle', label: 'Always use secure connections (HTTPS)', hint: 'upgrade insecure pages to HTTPS; sites on your own network are left alone', get: () => privacyState.httpsOnly, set: (v) => priv('httpsOnly', v), keywords: 'https only ssl tls encrypted' },
+      { id: 'gpc', section: 'privacy', type: 'toggle', label: 'Send “Global Privacy Control”', hint: 'tells sites not to sell or share your data', get: () => privacyState.globalPrivacyControl, set: (v) => priv('globalPrivacyControl', v), keywords: 'gpc do not sell' },
+      { id: 'dnt', section: 'privacy', type: 'toggle', label: 'Send “Do Not Track”', hint: 'an older request header; few sites honour it', get: () => privacyState.doNotTrack, set: (v) => priv('doNotTrack', v), keywords: 'dnt' },
+      { id: 'notifications', section: 'privacy', type: 'select', label: 'Site notifications', hint: 'what websites get when they ask to show notifications', options: [['allow', 'Allow sites to ask'], ['block', 'Block all']], get: () => privacyState.notifications, set: (v) => priv('notifications', v), keywords: 'permissions popups alerts' },
+      { id: 'clearonstart', section: 'privacy', type: 'toggle', label: 'Clear history and site data when Harx starts', hint: 'wipes history, cookies and cache left from the last session', get: () => privacyState.clearOnQuit, set: (v) => priv('clearOnQuit', v), keywords: 'clear on exit private cookies' },
+      { id: 'clear', section: 'privacy', type: 'custom', label: 'Clear browsing data', hint: 'for the current profile', keywords: 'delete history cookies cache wipe', render: renderClear },
+
+      // ---- Page & site settings
+      { id: 'zoom', section: 'sites', type: 'select', label: 'Default page zoom', hint: 'new tabs open at this size', options: ZOOM_OPTIONS, get: () => String(s.defaultZoom), set: (v) => set('defaultZoom', Number(v)), keywords: 'font size magnify accessibility larger' },
+
+      // ---- Default browser (Windows has a Default apps page we can open)
+      { id: 'defaultapps', section: 'default', type: ctx.platform === 'win32' ? 'button' : 'info', label: 'Make Harx your default browser', hint: ctx.platform === 'win32' ? 'opens Windows Default apps; pick Harx for http and https' : 'set it in your system’s default-browser settings', button: ctx.platform === 'win32' ? 'Open Default apps' : null, run: () => ctx.openDefaultApps(), keywords: 'default web browser links' },
+
+      // ---- Shortcuts
+      { id: 'shortcuts', section: 'shortcuts', type: 'custom', label: 'Keyboard shortcuts', keywords: 'keys hotkeys ctrl', render: () => {
+        const dl = el('dl', { class: 'sp-keys' });
+        SHORTCUTS.forEach(([k, d]) => dl.append(el('dt', { text: k }), el('dd', { text: d })));
+        return dl;
+      } },
+
+      // ---- About & reset
+      { id: 'about', section: 'about', type: 'info', label: 'Harx', hint: 'A browser that changes with the weather. Your history, logins and AI brain stay on this computer.', keywords: 'version' },
+      { id: 'reset', section: 'about', type: 'button', label: 'Reset settings', hint: 'puts every setting on this page back to how it started; keeps bookmarks, history and accounts', button: 'Reset…', danger: true, run: () => resetAll(), keywords: 'restore defaults' },
+    ];
+  }
+
+  /* ----------------------------------------------------------------- privacy bridge */
+  async function refreshPrivacy(rerender = true) {
+    if (ctx.privacy) {
+      try { privacyState = { ...privacyState, ...(await ctx.privacy.get()) }; } catch { /* keep what we have */ }
+    }
+    if (rerender) render();
+  }
+  async function setPrivacy(patch) {
+    privacyState = { ...privacyState, ...patch };
+    if (ctx.privacy) {
+      try { privacyState = { ...privacyState, ...(await ctx.privacy.set(patch)) }; } catch { /* keep optimistic value */ }
+    }
+    render();
+  }
+
+  function renderClear() {
+    const wrap = el('div', { class: 'sp-clear' });
+    const picks = [
+      ['history', 'Browsing history', true],
+      ['cookies', 'Cookies and site data (signs you out)', true],
+      ['cache', 'Cached images and files', true],
+    ];
+    const boxes = picks.map(([id, text, on]) => {
+      const cb = el('input', { type: 'checkbox', 'data-testid': `clear-${id}` });
+      cb.checked = on;
+      return { id, cb, label: el('label', { class: 'sp-check' }, [cb, el('span', { text })]) };
+    });
+    boxes.forEach((b) => wrap.append(b.label));
+    wrap.append(el('button', {
+      class: 'pill-btn', text: 'Clear data', 'data-testid': 'clear-run',
+      onclick: async () => {
+        const what = boxes.filter((b) => b.cb.checked).map((b) => b.id);
+        if (!what.length) { ctx.toast('Pick something to clear first'); return; }
+        await ctx.clearData(what);
+        ctx.toast(`Cleared ${what.join(', ')}`);
+      },
+    }));
+    return wrap;
+  }
+
+  function resetAll() {
+    if (!window.confirm('Reset every setting on this page to how it started? Bookmarks, history and accounts are kept.')) return;
+    ctx.resetSettings();
+    setPrivacy({ ...privacyDefaults });
+    ctx.toast('Settings reset');
+  }
+  const privacyDefaults = { blockTrackers: true, httpsOnly: false, globalPrivacyControl: true, doNotTrack: false, notifications: 'allow', clearOnQuit: false };
+
+  /* ----------------------------------------------------------------- rendering */
+  function control(row) {
+    const id = `sp-${row.id}`;
+    if (row.type === 'toggle') {
+      const cb = el('input', { id, type: 'checkbox', class: 'switch', 'data-testid': `sp-${row.id}` });
+      cb.checked = !!row.get();
+      cb.addEventListener('change', () => row.set(cb.checked));
+      return cb;
+    }
+    if (row.type === 'select') {
+      const sel = el('select', { id, 'data-testid': `sp-${row.id}` }, row.options.map(([v, t]) => el('option', { value: v, text: t })));
+      sel.value = String(row.get());
+      sel.addEventListener('change', () => row.set(sel.value));
+      return sel;
+    }
+    if (row.type === 'text') {
+      const input = el('input', { id, type: 'text', maxlength: '60', placeholder: row.placeholder || '', 'data-testid': `sp-${row.id}` });
+      input.value = row.get() || '';
+      input.addEventListener('change', () => row.set(input.value));
+      return input;
+    }
+    if (row.type === 'textarea') {
+      const ta = el('textarea', { id, rows: '3', placeholder: row.placeholder || '', 'data-testid': `sp-${row.id}` });
+      ta.value = row.get() || '';
+      ta.addEventListener('change', () => row.set(ta.value));
+      return ta;
+    }
+    if (row.type === 'button') return el('button', { id, class: `pill-btn ${row.danger ? 'danger' : 'ghost'}`, text: row.button, 'data-testid': `sp-${row.id}`, onclick: row.run });
+    if (row.type === 'custom') return row.render();
+    return null;
+  }
+
+  function matches(row, q) {
+    if (!q) return true;
+    const hay = `${row.label} ${row.hint || ''} ${row.keywords || ''}`.toLowerCase();
+    return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+  }
+
+  function render() {
+    if (!root) return;
+    const body = root.querySelector('[data-testid="spage-body"]');
+    const nav = root.querySelector('[data-testid="spage-nav"]');
+    const all = rows();
+    const searching = query.trim().length > 0;
+
+    nav.replaceChildren(...SECTIONS.map((sec) => el('button', {
+      class: `sp-nav${!searching && sec.id === active ? ' active' : ''}`,
+      'data-testid': `spage-nav-${sec.id}`,
+      onclick: () => { query = ''; root.querySelector('[data-testid="spage-search"]').value = ''; active = sec.id; render(); },
+    }, [el('span', { class: 'sp-ico', text: sec.icon, 'aria-hidden': 'true' }), el('span', { text: sec.title })])));
+
+    const show = SECTIONS.filter((sec) => (searching || sec.id === active) && all.some((r) => r.section === sec.id && matches(r, query)));
+    const nodes = [];
+    show.forEach((sec) => {
+      const card = el('section', { class: 'sp-card', 'data-testid': `spage-section-${sec.id}` }, [el('h2', { text: sec.title })]);
+      all.filter((r) => r.section === sec.id && matches(r, query)).forEach((row) => {
+        const ctl = control(row);
+        const label = el('div', { class: 'sp-label' }, [el('label', { for: `sp-${row.id}`, text: row.label }), row.hint && el('span', { class: 'sp-hint', text: row.hint })]);
+        const wide = row.type === 'custom' || row.type === 'textarea';
+        card.append(el('div', { class: `sp-row${wide ? ' wide' : ''}`, 'data-testid': `spage-row-${row.id}` }, [label, ctl]));
+      });
+      nodes.push(card);
+    });
+    if (!nodes.length) nodes.push(el('p', { class: 'sp-empty', text: `No settings match “${query}”.`, 'data-testid': 'spage-empty' }));
+    body.replaceChildren(...nodes);
+  }
+
+  /* ----------------------------------------------------------------- open / close */
+  function build() {
+    root = el('div', { id: 'spage', 'data-testid': 'spage', role: 'dialog', 'aria-label': 'Settings', 'aria-modal': 'true', hidden: true }, [
+      el('div', { class: 'sp-shell' }, [
+        el('aside', { class: 'sp-side' }, [
+          el('h1', { text: 'Settings' }),
+          el('input', { type: 'search', class: 'sp-search', placeholder: 'Search settings', 'aria-label': 'Search settings', 'data-testid': 'spage-search' }),
+          el('nav', { 'data-testid': 'spage-nav', 'aria-label': 'Settings sections' }),
+        ]),
+        el('main', { class: 'sp-main' }, [el('div', { 'data-testid': 'spage-body' })]),
+        el('button', { class: 'icon-btn sp-close', text: '✕', 'aria-label': 'Close settings', 'data-testid': 'spage-close', onclick: close }),
+      ]),
+    ]);
+    root.querySelector('.sp-search').addEventListener('input', (e) => { query = e.target.value; render(); });
+    root.addEventListener('mousedown', (e) => { if (e.target === root) close(); });
+    document.body.append(root);
+  }
+
+  function open(section) {
+    if (!root) build();
+    if (SECTIONS.some((s) => s.id === section)) active = section;
+    query = '';
+    root.querySelector('.sp-search').value = '';
+    root.hidden = false;
+    render();
+    refreshPrivacy(true);
+    setTimeout(() => root.querySelector('.sp-search').focus(), 30);
+  }
+  function close() {
+    if (root) root.hidden = true;
+  }
+  const isOpen = () => !!root && !root.hidden;
+
+  function init(context) {
+    ctx = context;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isOpen()) { e.stopPropagation(); close(); }
+    }, true);
+  }
+
+  window.AuraSettingsPage = { init, open, close, isOpen, SECTIONS };
+})();
