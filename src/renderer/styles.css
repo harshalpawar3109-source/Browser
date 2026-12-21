@@ -2025,3 +2025,47 @@ body.split-dragging { cursor: col-resize; user-select: none; }
 #stage[data-newtab-pane='a'] #newtab { right: auto; width: calc(var(--split, 50%) - 4px); }
 #stage[data-newtab-pane='b'] #newtab { left: calc(var(--split, 50%) + 4px); }
 .tab.in-split::before { content: ''; position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; border-radius: 1px; background: var(--accent); opacity: 0.7; }
+
+/* ------------------------------------------------------------------ tab groups */
+.tab[hidden] { display: none; }
+.tab.grouped { box-shadow: inset 0 -2px 0 var(--g); }
+.tab-group-chip {
+  -webkit-app-region: no-drag; appearance: none; flex: none; display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; margin: 0 2px 0 6px; padding: 0 9px; align-self: center; cursor: pointer;
+  border: 1px solid var(--g); border-radius: 999px; color: var(--text); font: inherit; font-size: 12px;
+  background: color-mix(in srgb, var(--g) 26%, transparent);
+}
+.tab-group-chip:hover { background: color-mix(in srgb, var(--g) 42%, transparent); }
+.gc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g); }
+.tab-group-chip.named .gc-dot { display: none; }
+.gc-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-count { display: none; font-size: 11px; opacity: 0.8; }
+.tab-group-chip[data-collapsed='true'] .gc-count { display: inline; }
+body.layout-vertical .tab-group-chip { margin: 6px 6px 2px; align-self: flex-start; }
+
+.ctx-menu {
+  position: fixed; z-index: 1000; min-width: 190px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  background: color-mix(in srgb, var(--bg) 90%, #fff 10%); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 18px 50px -12px var(--shadow);
+}
+.ctx-item { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.ctx-item:hover, .ctx-item:focus-visible { background: var(--glass-hi); outline: none; }
+.ctx-item.danger { color: #ff8a8a; }
+.ctx-sep { height: 1px; background: var(--border); margin: 4px 2px; }
+.ctx-input { font: inherit; font-size: 13px; color: var(--text); background: var(--field); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; outline: none; }
+.ctx-input:focus { border-color: var(--accent); }
+.ctx-swatches { display: flex; gap: 6px; padding: 6px 4px; flex-wrap: wrap; }
+.ctx-swatch { appearance: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; padding: 0; }
+.ctx-swatch[aria-pressed='true'] { border-color: var(--text); }
+
+/* ------------------------------------------------------------------ private window */
+.private-badge {
+  -webkit-app-region: no-drag; flex: none; align-self: center; margin: 0 8px 0 2px; padding: 3px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  background: #2b2540; color: #d9ccff; border: 1px solid #6b5aa8;
+}
+.private-badge[hidden] { display: none; }
+body.private #tabbar { box-shadow: inset 0 -2px 0 #6b5aa8; }
+/* The menu sits over the toolbar, so it must be solid in every theme. */
+.ctx-menu { background: #1b1f2b; color: #eef1f8; }
+:root[data-scheme='light'] .ctx-menu { background: #fff; color: #1d2433; }

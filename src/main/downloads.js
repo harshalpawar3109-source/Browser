@@ -83,7 +83,7 @@ function validEntry(e) {
 
 function saveSettings() { try { fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2)); } catch { /* read-only */ } }
 function saveEntries() {
-  const keep = entries.filter((e) => e.state === 'completed').slice(0, MAX_KEPT)
+  const keep = entries.filter((e) => e.state === 'completed' && !e.private).slice(0, MAX_KEPT) // private downloads leave no list behind
     .map(({ name, path: p, url, total, endedAt, startedAt, risky }) => ({ name, path: p, url, total, endedAt, startedAt, risky, state: 'completed' }));
   try { fs.writeFileSync(dataFile, JSON.stringify(keep, null, 2)); } catch { /* read-only */ }
 }
@@ -105,7 +105,7 @@ function snapshot(e) {
   const { path: p, ...rest } = e;
   return { ...rest, folder: p ? path.dirname(p) : '', missing: e.state === 'completed' && !!p && !fs.existsSync(p) };
 }
-const list = () => entries.map(snapshot);
+const list = ({ private: priv = false } = {}) => entries.filter((e) => !!e.private === !!priv).map(snapshot);
 
 /* ----------------------------------------------------------------- downloads from pages */
 
@@ -115,6 +115,7 @@ function handle(item, ses, win, sourceId = 0) {
   const entry = {
     id: `d${nextId++}`, name, url: item.getURL(), path: '', total: item.getTotalBytes(), received: 0,
     state: 'progressing', startedAt: Date.now(), endedAt: 0, risky: isRisky(name), canResume: false, sourceId,
+    private: !ses.storagePath, // a private window's session lives in memory only
   };
   if (settings.askWhere) {
     item.setSaveDialogOptions({ defaultPath: path.join(targetDir(), name) }); // Electron shows the save dialog
@@ -213,8 +214,8 @@ function act(id, what, { shell } = {}) {
   }
 }
 
-function clearFinished() {
-  entries = entries.filter((e) => live.has(e.id));
+function clearFinished({ private: priv = false } = {}) {
+  entries = entries.filter((e) => live.has(e.id) || !!e.private !== !!priv);
   saveEntries();
 }
 

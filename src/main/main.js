@@ -75,6 +75,9 @@ const isMac = process.platform === 'darwin';
 const PARTITION_RE = /^persist:aura(-[a-z0-9]{4,40})?$/;
 // Reader view shows an article in a throw-away, in-memory session (no cookies, no logins, no scripts).
 const READER_PARTITION = 'harx-reader';
+// Each private window gets its own in-memory session; it is forgotten when the window closes.
+const privatePartitions = new Set();
+const isPrivatePartition = (p) => privatePartitions.has(p);
 const PROFILE_RE = /^[a-z0-9]{4,40}$|^default$/;
 
 // Harx is a Chromium browser, so on ordinary sites it identifies as Chrome (like Brave or Vivaldi do)
@@ -130,6 +133,7 @@ PAGE_SHORTCUTS['ctrl+shift+z'] = 'zen';
 PAGE_SHORTCUTS['ctrl+j'] = 'assistant';
 PAGE_SHORTCUTS['ctrl+,'] = 'settings';
 PAGE_SHORTCUTS['ctrl+alt+r'] = 'reader';
+PAGE_SHORTCUTS['ctrl+shift+n'] = 'private-window';
 PAGE_SHORTCUTS['ctrl+alt+s'] = 'split';
 PAGE_SHORTCUTS['ctrl+alt+ß'] = 'split'; // macOS types ß for Option+S
 PAGE_SHORTCUTS['ctrl+alt+®'] = 'reader'; // macOS types ® for Option+R
@@ -144,7 +148,7 @@ function acceleratorFor(input) {
   return parts.join('+');
 }
 
-function createWindow({ profile, url } = {}) {
+function createWindow({ profile, url, private: priv } = {}) {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -168,10 +172,24 @@ function createWindow({ profile, url } = {}) {
   });
 
   const query = {};
-  if (profile && PROFILE_RE.test(profile)) query.profile = profile;
+  let privatePartition = null;
+  if (priv) {
+    const pid = require('crypto').randomBytes(6).toString('hex');
+    privatePartition = `harx-private-${pid}`;
+    privatePartitions.add(privatePartition);
+    query.private = pid;
+    win.setTitle('Harx — Private');
+  } else if (profile && PROFILE_RE.test(profile)) query.profile = profile;
   if (url && /^https?:\/\//i.test(url)) query.url = url;
   win.loadFile(path.join(__dirname, '../renderer/index.html'), { query });
   win.once('ready-to-show', () => win.show());
+  if (privatePartition) {
+    // Closing the window forgets everything it did: cookies, logins, cache.
+    win.on('closed', () => {
+      const ses = session.fromPartition(privatePartition);
+      Promise.allSettled([ses.clearStorageData(), ses.clearCache()]).finally(() => privatePartitions.delete(privatePartition));
+    });
+  }
 
   const sendState = () => {
     if (win.isDestroyed()) return;
@@ -199,7 +217,7 @@ app.on('web-contents-created', (_event, contents) => {
   // Harden every <webview> before it attaches: no node, no custom preload, only web protocols.
   contents.on('will-attach-webview', (event, webPreferences, params) => {
     const reader = params.partition === READER_PARTITION;
-    if (!reader && !PARTITION_RE.test(params.partition || '')) {
+    if (!reader && !PARTITION_RE.test(params.partition || '') && !isPrivatePartition(params.partition)) {
       event.preventDefault(); // only Harx's own profile sessions may host pages
       return;
     }
@@ -293,8 +311,9 @@ ipcMain.on('shell:open-external', (_e, url) => {
   } catch { /* ignore malformed */ }
 });
 ipcMain.on('win:new', (_e, { profile, url } = {}) => createWindow({ profile, url }));
+ipcMain.on('win:new-private', (e) => { if (isChromeWindow(e.sender)) createWindow({ private: true }); });
 ipcMain.handle('browser:clear-data', async (_e, partition, what) => {
-  const ses = session.fromPartition(PARTITION_RE.test(partition || '') ? partition : 'persist:aura');
+  const ses = session.fromPartition(PARTITION_RE.test(partition || '') || isPrivatePartition(partition) ? partition : 'persist:aura');
   // `what` picks 'cookies' (cookies, logins and other site data) and/or 'cache'; with nothing given, both.
   const picks = Array.isArray(what) ? what.filter((w) => w === 'cookies' || w === 'cache') : ['cookies', 'cache'];
   if (picks.includes('cookies')) await ses.clearStorageData();
@@ -393,7 +412,8 @@ function decidePermission(wc, url, kinds) {
     win.webContents.send('sites:ask', { id, origin, kinds: unknown });
   }).then((decision) => {
     asking.delete(key);
-    if (decision === 'allow' || decision === 'block') unknown.forEach((k) => sites.set(origin, k, decision));
+    // A private window answers once and remembers nothing.
+    if ((decision === 'allow' || decision === 'block') && wc.session.storagePath) unknown.forEach((k) => sites.set(origin, k, decision));
     return decision === 'allow';
   });
   asking.set(key, result);
@@ -411,7 +431,9 @@ ipcMain.handle('sites:remove', (e, url) => (isChromeWindow(e.sender) ? sites.rem
 ipcMain.handle('sites:clear', (e) => { if (isChromeWindow(e.sender)) sites.clear(); return true; });
 const downloadSessions = new WeakSet();
 
-ipcMain.handle('downloads:list', (e) => (isChromeWindow(e.sender) ? downloads.list() : []));
+// A private window sees only its own downloads, and a normal one never sees them.
+const fromPrivateWindow = (wc) => { try { return new URL(wc.getURL()).searchParams.has('private'); } catch { return false; } };
+ipcMain.handle('downloads:list', (e) => (isChromeWindow(e.sender) ? downloads.list({ private: fromPrivateWindow(e.sender) }) : []));
 ipcMain.handle('downloads:act', (e, { id, what, confirmed } = {}) => {
   if (!isChromeWindow(e.sender) || typeof id !== 'string') return false;
   const entry = downloads.find(id);
@@ -419,7 +441,7 @@ ipcMain.handle('downloads:act', (e, { id, what, confirmed } = {}) => {
   if (what === 'open' && entry && entry.risky && confirmed !== true) return false;
   return downloads.act(id, what, { shell });
 });
-ipcMain.handle('downloads:clear', (e) => { if (isChromeWindow(e.sender)) downloads.clearFinished(); return true; });
+ipcMain.handle('downloads:clear', (e) => { if (isChromeWindow(e.sender)) downloads.clearFinished({ private: fromPrivateWindow(e.sender) }); return true; });
 ipcMain.handle('downloads:settings', (e) => (isChromeWindow(e.sender) ? downloads.getSettings() : null));
 ipcMain.handle('downloads:set-settings', (e, patch) => (isChromeWindow(e.sender) ? downloads.setSettings(patch) : null));
 ipcMain.handle('downloads:choose-folder', async (e) => {

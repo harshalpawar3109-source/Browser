@@ -39,6 +39,8 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 | Download manager with progress, pause/resume, safe names, warning for risky files | Chrome, Safari | Toolbar button + panel, Settings → Downloads (folder, ask each time) |
 | Reader view: clean article, size / font / colour (match theme, light, sepia, dark), reading time | Safari, Chrome, Firefox | Toolbar button, Ctrl+Alt+R, palette; Settings → Appearance. Article shown in an isolated, script-free view |
 | Split view: two tabs side by side with a draggable divider | Safari, Edge, Vivaldi | Toolbar button, Ctrl+Alt+S, palette ("Split with …"); the pane you click owns the address bar |
+| Tab groups: name, colour, fold, drag in/out, saved with the session | Chrome, Edge, Safari, Firefox | Right-click a tab or use the palette; the chip leads the group; up to 20 groups |
+| Private window with its own empty session | Safari, Chrome, Firefox | Ctrl+Shift+N; nothing saved, forgotten on close; permission answers and downloads are not remembered |
 | Default page zoom | Chrome, Safari | New tabs open at the chosen size |
 | History in address-bar suggestions can be turned off | Chrome | "Suggest from my history" |
 | Make default browser | all | Opens Windows Default apps (Windows only) |
@@ -46,11 +48,10 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 
 ## Not done yet (candidates, roughly by value)
 
-1. **Tab groups** and a **Private window** that leaves no trace.
-2. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
-3. **Translate page** (could use Harx's own brain, no cloud).
-4. **Password manager** with a master password.
-5. **Per-site zoom memory** and spell-check language choice.
+1. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
+2. **Translate page** (could use Harx's own brain, no cloud).
+3. **Password manager** with a master password.
+4. **Per-site zoom memory** and spell-check language choice.
 
 ## Sources
 

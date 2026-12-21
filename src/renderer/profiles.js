@@ -88,11 +88,15 @@
   const partitionFor = (id) => (id === 'default' ? 'persist:aura' : `persist:aura-${id}`);
 
   // Which profile is this window? ?profile=… (new windows) → last used → default.
-  const requested = new URLSearchParams(location.search).get('profile');
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('profile');
+  // A private window (?private=<id>, set by the browser) has no profile: its own empty session, and nothing is saved.
+  const privateId = /^[a-f0-9]{12}$/.test(params.get('private') || '') ? params.get('private') : null;
+  const isPrivate = !!privateId;
   const all = list();
-  const currentId = all.some((p) => p.id === requested) ? requested
+  const currentId = isPrivate ? 'private' : all.some((p) => p.id === requested) ? requested
     : all.some((p) => p.id === readGlobal('last', 'default')) ? readGlobal('last', 'default') : 'default';
-  writeGlobal('last', currentId);
+  if (!isPrivate) writeGlobal('last', currentId);
 
   function newId() {
     const bytes = crypto.getRandomValues(new Uint8Array(6));
@@ -138,7 +142,8 @@
     return true;
   }
 
-  const current = () => list().find((p) => p.id === currentId) || list()[0];
+  const PRIVATE_PROFILE = { id: 'private', name: 'Private', email: '', provider: null, color: '#8b8fa3' };
+  const current = () => (isPrivate ? PRIVATE_PROFILE : list().find((p) => p.id === currentId) || list()[0]);
 
   function avatar(p, size = 28) {
     const el = document.createElement('span');
@@ -166,8 +171,9 @@
     detectProvider,
     validEmail,
     avatar,
+    isPrivate,
     storePrefix: prefixFor(currentId),
-    partition: partitionFor(currentId),
+    partition: isPrivate ? `harx-private-${privateId}` : partitionFor(currentId),
     partitionFor,
   };
 })();

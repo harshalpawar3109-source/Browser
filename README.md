@@ -378,6 +378,16 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
   to another tab hides the pair and coming back restores it; closing either tab ends the split. Tabs in a split
   never go to sleep. It is not kept across restarts.
 
+- **Tab groups:** right-click a tab → *Add to new group*, then name it and pick a colour (also in Ctrl K: *Group this
+  tab*, *Fold all tab groups*). The group's tabs sit together under a coloured chip; click the chip to fold the group
+  away (the tab you are on stays visible), right-click it to rename, recolour, *Ungroup* or *Close group*. Drag a tab
+  onto a grouped tab to join that group. Up to 20 groups; they are saved with your session.
+- **Private window** (**Ctrl+Shift+N**, *New private window* in Ctrl K, or Settings → Privacy): a window with its own
+  empty session and a *Private* badge. Cookies, logins and cache live in memory and are erased when the window
+  closes; history, bookmarks, tabs and settings changes are never written to disk; an Allow/Block answer to a site is
+  used once and not remembered; its downloads are kept out of the downloads list (the files themselves are yours).
+  It does not hide what you do from websites, your network or your employer, and it does not make you anonymous.
+
 The research behind it, and what is still on the list, is in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Privacy

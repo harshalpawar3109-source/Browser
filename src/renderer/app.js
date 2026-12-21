@@ -20,6 +20,7 @@
   const Sleep = window.AuraSleep;
   const Downloads = window.AuraDownloads;
   const Reader = window.AuraReader;
+  const Groups = window.AuraGroups;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
@@ -40,9 +41,18 @@
   const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
   /* ------------------------------------------------------------ persistence */
+  // A private window never writes to disk: it reads your look (theme, quick links) once, then keeps everything in memory.
+  const memory = new Map();
+  const SEEDED = ['settings', 'quicklinks'];
   const store = {
     get(key, fallback) {
       try {
+        if (Profiles.isPrivate) {
+          if (memory.has(key)) return JSON.parse(memory.get(key));
+          if (!SEEDED.includes(key)) return fallback;
+          const raw = localStorage.getItem(`aura:${key}`);
+          return raw === null ? fallback : JSON.parse(raw);
+        }
         const raw = localStorage.getItem(`${Profiles.storePrefix}${key}`);
         return raw === null ? fallback : JSON.parse(raw);
       } catch {
@@ -50,6 +60,7 @@
       }
     },
     set(key, value) {
+      if (Profiles.isPrivate) { memory.set(key, JSON.stringify(value)); return; }
       try { localStorage.setItem(`${Profiles.storePrefix}${key}`, JSON.stringify(value)); } catch { /* quota */ }
     },
   };
@@ -141,6 +152,15 @@
   }
 
   let toastTimer = null;
+  const tab0 = () => activeTab();
+
+  /** Private window: a badge, a darker look, and the profile button becomes the private mark. */
+  function makePrivate() {
+    document.body.classList.add('private');
+    document.title = 'Harx — Private';
+    $('#private-badge').hidden = false;
+  }
+
   function toast(message) {
     const t = $('#toast');
     t.textContent = message;
@@ -189,6 +209,7 @@
       ready: false,
       error: null,
       lastActive: Date.now(),
+      groupId: null,
       sleeping: false,
       zoom: Number(settings.defaultZoom) > 0 ? Number(settings.defaultZoom) : 1,
     };
@@ -285,6 +306,7 @@
     if (before) before.lastActive = Date.now();
     tab.lastActive = Date.now();
     if (Reader.isOpen() && Reader.tabId() !== id) Reader.close(); // the reader belongs to one page
+    if (Groups.hiddenByGroup(tab, groups, activeId)) groupById(tab.groupId).collapsed = false; // going to a folded tab opens its group
     activeId = id;
     if (tab.sleeping) wakeTab(tab);
     applyViewVisibility();
@@ -306,6 +328,7 @@
     const [tab] = tabs.splice(idx, 1);
     if (Reader.tabId() === tab.id) Reader.close();
     if (paneOf(tab.id)) split = null;
+    pruneGroups();
     if (tab.url !== NEWTAB) closedTabs.push({ url: tab.url, index: idx });
     if (closedTabs.length > 25) closedTabs.shift();
     unmountView(tab);
@@ -316,6 +339,144 @@
     if (id === activeId) activateTab(tabs[Math.min(idx, tabs.length - 1)].id);
     else renderTabs();
     saveSession();
+  }
+
+  /* ------------------------------------------------------------ tab groups */
+  // A group has a name and a colour and keeps its tabs side by side. Click its chip to fold it away; the tab you are
+  // looking at always stays visible. Groups are saved with the session. All rules live in groups.js.
+  let groups = [];
+  let groupSeq = 0;
+  const groupById = (id) => (id == null ? null : groups.find((g) => g.id === id) || null);
+  const newGroupId = () => `g${Date.now().toString(36)}${(groupSeq++).toString(36)}`;
+  const pruneGroups = () => { groups = groups.filter((g) => tabs.some((t) => t.groupId === g.id)); };
+  function regroup() { tabs.splice(0, tabs.length, ...Groups.contiguous(tabs)); }
+  function groupsChanged() {
+    pruneGroups();
+    regroup();
+    renderTabs();
+    updateChrome();
+    saveSession();
+  }
+
+  /** Put a tab in a new group (the tab keeps its place). Returns the group, or null when there are too many. */
+  function groupTab(tabId, name = '') {
+    const tab = tabs.find((t) => t.id === tabId);
+    if (!tab) return null;
+    if (tab.groupId == null && groups.length >= Groups.MAX_GROUPS) { toast(`You can have up to ${Groups.MAX_GROUPS} groups`); return null; }
+    const g = { id: newGroupId(), name: Groups.cleanName(name), color: Groups.nextColor(groups), collapsed: false };
+    groups.push(g);
+    tab.groupId = g.id;
+    groupsChanged();
+    return g;
+  }
+
+  function addToGroup(tabId, groupId) {
+    const tab = tabs.find((t) => t.id === tabId);
+    if (!tab || !groupById(groupId)) return false;
+    tab.groupId = groupId;
+    groupsChanged();
+    return true;
+  }
+
+  /** Take a tab out of its group; it lands just after the group's remaining tabs. */
+  function removeFromGroup(tabId) {
+    const tab = tabs.find((t) => t.id === tabId);
+    if (!tab || tab.groupId == null) return false;
+    const gid = tab.groupId;
+    tab.groupId = null;
+    const members = tabs.filter((t) => t.groupId === gid);
+    if (members.length) {
+      tabs.splice(tabs.indexOf(tab), 1);
+      tabs.splice(tabs.indexOf(members[members.length - 1]) + 1, 0, tab);
+    }
+    groupsChanged();
+    return true;
+  }
+
+  function setGroup(id, patch) {
+    const g = groupById(id);
+    if (!g || !patch) return false;
+    if ('name' in patch) g.name = Groups.cleanName(patch.name);
+    if (Groups.COLORS.includes(patch.color)) g.color = patch.color;
+    if ('collapsed' in patch) g.collapsed = patch.collapsed === true;
+    renderTabs();
+    saveSession();
+    return true;
+  }
+  const toggleGroup = (id) => { const g = groupById(id); return g ? setGroup(id, { collapsed: !g.collapsed }) : false; };
+
+  function ungroup(id) {
+    tabs.forEach((t) => { if (t.groupId === id) t.groupId = null; });
+    groupsChanged();
+  }
+
+  function closeGroup(id) {
+    tabs.filter((t) => t.groupId === id).map((t) => t.id).forEach((tid) => closeTab(tid));
+  }
+
+  /* A small right-click menu, used by tabs and group chips. */
+  function closeMenu() { const m = $('#ctx-menu'); if (m) m.remove(); }
+  function showMenu(x, y, items) {
+    closeMenu();
+    const menu = el('div', { id: 'ctx-menu', class: 'ctx-menu', role: 'menu', 'data-testid': 'ctx-menu' });
+    items.forEach((it) => {
+      if (it.sep) { menu.append(el('div', { class: 'ctx-sep', role: 'separator' })); return; }
+      if (it.input) {
+        const input = el('input', { class: 'ctx-input', type: 'text', maxlength: String(Groups.MAX_NAME), placeholder: it.input.placeholder || '', 'aria-label': it.input.label || 'Name', 'data-testid': it.testid || 'ctx-input' });
+        input.value = it.input.value || '';
+        input.addEventListener('input', () => it.input.onInput(input.value));
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); closeMenu(); } });
+        menu.append(input);
+        return;
+      }
+      if (it.swatches) {
+        const row = el('div', { class: 'ctx-swatches', role: 'group', 'aria-label': 'Colour' });
+        it.swatches.colors.forEach((c, i) => row.append(el('button', {
+          class: 'ctx-swatch', style: `--c:${c}`, title: c, 'aria-label': `Colour ${i + 1}`, 'aria-pressed': String(c === it.swatches.current),
+          'data-testid': `group-color-${i}`,
+          onclick: () => { it.swatches.onPick(c); row.querySelectorAll('.ctx-swatch').forEach((b, j) => b.setAttribute('aria-pressed', String(it.swatches.colors[j] === c))); },
+        })));
+        menu.append(row);
+        return;
+      }
+      menu.append(el('button', { class: `ctx-item${it.danger ? ' danger' : ''}`, role: 'menuitem', 'data-testid': it.testid || 'ctx-item', text: it.label, onclick: () => { closeMenu(); it.run(); } }));
+    });
+    document.body.append(menu);
+    const r = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - r.width - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - r.height - 4))}px`;
+    const first = menu.querySelector('input, button');
+    if (first) first.focus();
+  }
+
+  function openGroupMenu(groupId, x, y) {
+    const g = groupById(groupId);
+    if (!g) return;
+    showMenu(x, y, [
+      { input: { value: g.name, placeholder: 'Name this group', label: 'Group name', onInput: (v) => setGroup(groupId, { name: v }) }, testid: 'group-name-input' },
+      { swatches: { colors: Groups.COLORS, current: g.color, onPick: (c) => setGroup(groupId, { color: c }) } },
+      { sep: true },
+      { label: 'Ungroup', run: () => ungroup(groupId), testid: 'group-ungroup' },
+      { label: 'Close group', run: () => closeGroup(groupId), danger: true, testid: 'group-close' },
+    ]);
+  }
+
+  function openTabMenu(tab, x, y) {
+    const items = [{ label: 'Add to new group', testid: 'menu-new-group', run: () => {
+      const g = groupTab(tab.id);
+      const chip = g && chipNodes.get(g.id);
+      if (chip) { const r = chip.getBoundingClientRect(); openGroupMenu(g.id, r.left, r.bottom + 4); } // straight to naming it
+    } }];
+    groups.filter((g) => g.id !== tab.groupId).forEach((g) => items.push({ label: `Add to ${g.name || 'unnamed group'}`, testid: 'menu-add-group', run: () => addToGroup(tab.id, g.id) }));
+    if (tab.groupId != null) items.push({ label: 'Remove from group', testid: 'menu-remove-group', run: () => removeFromGroup(tab.id) });
+    items.push({ sep: true }, { label: 'Close tab', danger: true, testid: 'menu-close-tab', run: () => closeTab(tab.id) });
+    showMenu(x, y, items);
+  }
+
+  function wireGroups() {
+    document.addEventListener('mousedown', (e) => { if (!e.target.closest('#ctx-menu')) closeMenu(); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+    window.addEventListener('blur', closeMenu); // a click into a page moves focus out of the window
   }
 
   /* ------------------------------------------------------------ split view */
@@ -533,7 +694,7 @@
     clearTimeout(sessionTimer);
     sessionTimer = setTimeout(() => {
       const active = tabs.findIndex((t) => t.id === activeId);
-      store.set('session', { urls: tabs.map((t) => t.url), active });
+      store.set('session', { urls: tabs.map((t) => t.url), active, groups, tabGroups: tabs.map((t) => t.groupId || null) });
     }, 300);
   }
 
@@ -583,6 +744,7 @@
       draggable: 'true',
       'data-tab-id': tab.id,
       onmousedown: (e) => { if (e.button === 0) activateTab(tab.id); },
+      oncontextmenu: (e) => { e.preventDefault(); openTabMenu(tab, e.clientX, e.clientY); },
       onauxclick: (e) => { if (e.button === 1) closeTab(tab.id); },
       ondragstart: (e) => { dragId = tab.id; e.currentTarget.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; },
       ondragend: (e) => { dragId = null; e.currentTarget.classList.remove('dragging'); $$('.tab').forEach((t) => t.classList.remove('drop-before')); },
@@ -598,15 +760,40 @@
         const from = tabs.findIndex((t) => t.id === dragId);
         const [moved] = tabs.splice(from, 1);
         tabs.splice(tabs.findIndex((t) => t.id === tab.id), 0, moved);
-        renderTabs();
-        saveSession();
+        moved.groupId = tab.groupId == null ? null : tab.groupId; // dropped onto a grouped tab joins that group
+        groupsChanged();
       },
     }, [el('span', { class: 'tab-favicon' }), el('span', { class: 'tab-title' }), close]);
+  }
+
+  const chipNodes = new Map();
+  function buildChip(g) {
+    const chip = el('button', {
+      class: 'tab-group-chip',
+      'data-group-id': g.id,
+      onclick: () => toggleGroup(g.id),
+      oncontextmenu: (e) => { e.preventDefault(); openGroupMenu(g.id, e.clientX, e.clientY); },
+      ondblclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); openGroupMenu(g.id, r.left, r.bottom + 4); },
+    }, [el('span', { class: 'gc-dot' }), el('span', { class: 'gc-name' }), el('span', { class: 'gc-count' })]);
+    return chip;
+  }
+
+  function paintChip(chip, g, count, n) {
+    chip.style.setProperty('--g', g.color);
+    chip.dataset.testid = `group-chip-${n}`;
+    chip.dataset.collapsed = String(g.collapsed);
+    chip.classList.toggle('named', !!g.name);
+    chip.setAttribute('aria-expanded', String(!g.collapsed));
+    chip.title = `${g.name || 'Group'} (${count}) — click to ${g.collapsed ? 'open' : 'fold'}, right-click to rename or recolour`;
+    chip.querySelector('.gc-name').textContent = g.name;
+    chip.querySelector('.gc-count').textContent = String(count);
   }
 
   function renderTabs() {
     const strip = $('#tabs');
     const live = new Set();
+    const order = [];
+    const liveChips = new Set();
     tabs.forEach((tab, i) => {
       let node = tabNodes.get(tab.id);
       if (!node) {
@@ -629,9 +816,26 @@
         node.dataset.fav = key;
         node.querySelector('.tab-favicon').replaceWith(buildFavicon(tab));
       }
-      if (strip.children[i] !== node) strip.insertBefore(node, strip.children[i] || null);
+      const g = groupById(tab.groupId);
+      node.classList.toggle('grouped', !!g);
+      if (g) node.style.setProperty('--g', g.color); else node.style.removeProperty('--g');
+      node.hidden = Groups.hiddenByGroup(tab, groups, activeId);
+      if (g && !liveChips.has(g.id)) { // the chip leads its group
+        let chip = chipNodes.get(g.id);
+        if (!chip) { chip = buildChip(g); chipNodes.set(g.id, chip); }
+        paintChip(chip, g, tabs.filter((t) => t.groupId === g.id).length, groups.indexOf(g));
+        liveChips.add(g.id);
+        order.push(chip);
+      }
+      order.push(node);
       live.add(tab.id);
     });
+    order.forEach((n, i) => { if (strip.children[i] !== n) strip.insertBefore(n, strip.children[i] || null); });
+    for (const [id, chip] of chipNodes) {
+      if (liveChips.has(id)) continue;
+      chip.remove();
+      chipNodes.delete(id);
+    }
     for (const [id, node] of tabNodes) {
       if (live.has(id)) continue;
       node.remove();
@@ -644,7 +848,8 @@
     const strip = $('#tabs');
     if (document.body.classList.contains('layout-vertical')) { strip.classList.remove('tabs-narrow'); return; }
     const available = $('#tabbar').clientWidth - 220;
-    strip.classList.toggle('tabs-narrow', tabs.length > 0 && available / tabs.length < 92);
+    const shown = tabs.filter((t) => !Groups.hiddenByGroup(t, groups, activeId)).length + groups.length;
+    strip.classList.toggle('tabs-narrow', shown > 0 && available / shown < 92);
   }
 
   /* ------------------------------------------------------------ chrome state */
@@ -1355,6 +1560,7 @@
       case 'zoom-reset': zoom(0); break;
       case 'fullscreen': bridge.toggleFullscreen(); break;
       case 'reader': Reader.open(); break;
+      case 'private-window': if (bridge.newPrivateWindow) bridge.newPrivateWindow(); break;
       case 'split': enterSplit(); break;
       case 'escape':
         if (Palette.isOpen()) Palette.close();
@@ -1377,6 +1583,7 @@
   function keyToCommand(e) {
     const ctrl = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
+    if (ctrl && e.shiftKey && !e.altKey && k === 'n') return 'private-window';
     if (ctrl && e.altKey && !e.shiftKey && e.code === 'KeyR') return 'reader';
     if (ctrl && e.altKey && !e.shiftKey && e.code === 'KeyS') return 'split';
     if (ctrl && e.shiftKey && k === 't') return 'reopen-tab';
@@ -1469,7 +1676,13 @@
     if (startup === 'restore' && urls.some((u) => u !== NEWTAB)) {
       urls.forEach((u) => createTab(u, { activate: false }));
       const idx = Math.max(0, Math.min(tabs.length - 1, session.active | 0));
-      activateTab(tabs[idx].id);
+      const target = tabs[idx];
+      groups = Groups.sanitizeGroups(session.groups);
+      const saved = Array.isArray(session.tabGroups) ? session.tabGroups : [];
+      tabs.forEach((t, i) => { t.groupId = groupById(saved[i]) ? saved[i] : null; });
+      pruneGroups();
+      regroup();
+      activateTab(target.id);
       if (initial) createTab(initial);
     } else if (pages.length) {
       pages.forEach((u, i) => createTab(u, { activate: i === 0 }));
@@ -1619,6 +1832,15 @@
     if (bridge.downloads) action('Downloads', '', () => Downloads.show(true), 'files download manager folder progress');
     action('Put other tabs to sleep', '', sleepOthersWithToast, 'memory saver free ram performance sleeping tabs discard');
     action('Bookmark this page', 'Ctrl D', toggleBookmark, 'favorite star');
+    if (tab0()) {
+      action('Group this tab', '', () => { const g = groupTab(activeId); const chip = g && chipNodes.get(g.id); if (chip) { const r = chip.getBoundingClientRect(); openGroupMenu(g.id, r.left, r.bottom + 4); } }, 'tab group new organise colour name');
+      if (tab0().groupId != null) action('Remove tab from group', '', () => removeFromGroup(activeId), 'ungroup tab group');
+    }
+    if (groups.length) {
+      const folded = groups.some((g) => !g.collapsed);
+      action(folded ? 'Fold all tab groups' : 'Open all tab groups', '', () => groups.forEach((g) => setGroup(g.id, { collapsed: folded })), 'collapse expand tab groups');
+    }
+    if (bridge.newPrivateWindow) action('New private window', 'Ctrl Shift N', () => bridge.newPrivateWindow(), 'incognito private browsing no history trace');
     action(splitShowing() ? 'Leave split view' : 'Split view', 'Ctrl Alt S', () => enterSplit(), 'side by side two pages tabs compare');
     action(Reader.isOpen() ? 'Leave Reader view' : 'Reader view', 'Ctrl Alt R', () => Reader.open(), 'article reading clean distraction-free text simple');
     action('Ask Harx', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
@@ -1638,6 +1860,8 @@
     if (bridge.platform === 'darwin') document.body.classList.add('mac');
     paintIcons();
     wireSplit();
+    wireGroups();
+    if (Profiles.isPrivate) makePrivate();
     Effects.init($('#fx'));
     renderThemeGallery();
     Style.init({ settings, save: saveSettings, reapplyTheme: () => applyTheme(currentTheme.id), toast });
@@ -1709,6 +1933,7 @@
       toast,
       openDrawer,
       openDefaultApps: () => bridge.openDefaultApps && bridge.openDefaultApps(),
+      newPrivateWindow: () => bridge.newPrivateWindow && bridge.newPrivateWindow(),
     });
     renderProfileButton();
     renderAccounts();
@@ -1746,7 +1971,7 @@
 
   // Small read-only surface for automated UI tests.
   window.__aura = {
-    tabs: () => tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, active: t.id === activeId, loading: t.loading, error: t.error, zoom: t.zoom, sleeping: !!t.sleeping, hasView: !!t.view, pane: paneOf(t.id) })),
+    tabs: () => tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, active: t.id === activeId, loading: t.loading, error: t.error, zoom: t.zoom, sleeping: !!t.sleeping, hasView: !!t.view, pane: paneOf(t.id), groupId: t.groupId })),
     theme: () => currentTheme && currentTheme.id,
     settings: () => ({ ...settings }),
     effect: () => Effects.type,
@@ -1761,6 +1986,11 @@
       normalize: (raw) => Home.normalize(raw),
     },
     sleep: { sweep: sweepSleep, others: sleepOthers, setLastActive: (id, ms) => { const t = tabs.find((x) => x.id === id); if (t) t.lastActive = ms; } },
+    groups: {
+      list: () => groups.map((g) => ({ ...g, tabs: tabs.filter((t) => t.groupId === g.id).map((t) => t.id) })),
+      create: groupTab, add: addToGroup, remove: removeFromGroup, set: setGroup, toggle: toggleGroup, ungroup, close: closeGroup,
+    },
+    private: Profiles.isPrivate,
     split: { enter: enterSplit, exit: exitSplit, setRatio: setSplitRatio, state: () => (split ? { ...split, showing: splitShowing() } : null) },
     reader: { open: () => Reader.open(), close: () => Reader.close(), isOpen: () => Reader.isOpen() },
     settingsPage: { open: (section) => SettingsPage.open(section), isOpen: () => SettingsPage.isOpen() },
