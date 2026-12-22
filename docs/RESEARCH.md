@@ -50,7 +50,6 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 ## Not done yet (candidates, roughly by value)
 
 1. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
-2. **Translate page** (could use Harx's own brain, no cloud).
 3. **Password manager** with a master password.
 4. **Per-site zoom memory** and spell-check language choice.
 
