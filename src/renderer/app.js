@@ -22,12 +22,13 @@
   const Reader = window.AuraReader;
   const Groups = window.AuraGroups;
   const Translate = window.AuraTranslate;
+  const Passwords = window.AuraPasswords;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
     platform: 'web',
     minimize() {}, toggleMaximize() {}, close() {}, toggleFullscreen() {}, openExternal() {},
-    clearBrowsingData: async () => true, translate: null, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
+    clearBrowsingData: async () => true, translate: null, vault: null, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
     onWindowState() {}, onOpenTab() {}, onCommand() {},
   };
 
@@ -276,7 +277,7 @@
       renderTabs();
       if (isActive()) updateChrome();
     };
-    wv.addEventListener('did-navigate', (e) => { if (Reader.tabId() === tab.id) Reader.close(); Translate.reset(tab); tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
+    wv.addEventListener('did-navigate', (e) => { if (Reader.tabId() === tab.id) Reader.close(); Translate.reset(tab); Passwords.navigated(tab); tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
     wv.addEventListener('did-navigate-in-page', onNavigate);
     wv.addEventListener('page-title-updated', (e) => {
       tab.title = e.title || hostOf(tab.url);
@@ -900,6 +901,7 @@
     tr.disabled = !/^https?:/i.test(tab.url || '');
     tr.setAttribute('aria-pressed', String(!!(tab.tr && tab.tr.translated)));
     Translate.paint();
+    Passwords.paintBar();
 
     const badge = $('#zoom-badge');
     badge.hidden = tab.zoom === 1 || isNew;
@@ -1558,6 +1560,7 @@
       case 'bookmark': toggleBookmark(); break;
       case 'next-tab': cycleTab(1); break;
       case 'prev-tab': cycleTab(-1); break;
+      case 'passwords': Passwords.isOpen() ? Passwords.close() : Passwords.open(); break;
       case 'settings': SettingsPage.isOpen() ? SettingsPage.close() : openSettingsPage(); break;
       case 'themes': drawerOpen() ? closeDrawer() : openDrawer('themes'); break;
       case 'customize-home': customizeHome(); break;
@@ -1594,6 +1597,7 @@
     const ctrl = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
     if (ctrl && e.shiftKey && !e.altKey && k === 'n') return 'private-window';
+    if (ctrl && e.shiftKey && !e.altKey && k === 'l') return 'passwords';
     if (ctrl && e.altKey && !e.shiftKey && e.code === 'KeyR') return 'reader';
     if (ctrl && e.altKey && !e.shiftKey && e.code === 'KeyS') return 'split';
     if (ctrl && e.shiftKey && k === 't') return 'reopen-tab';
@@ -1837,6 +1841,7 @@
     action('Style studio', 'Layout, corners, accent, sound', () => openDrawer('style'), 'customize appearance');
     action('Customize home', 'Widgets, their look and order', customizeHome, 'new tab home screen widgets dashboard edit layout');
     action('Add an account', 'Google, Microsoft, any email', () => { openDrawer('accounts'); }, 'sign in login gmail outlook profile');
+    if (bridge.vault) action('Passwords', 'Ctrl Shift L', () => Passwords.open(), 'password manager vault login sign in credentials');
     action('Settings', 'Ctrl ,', () => openSettingsPage(), 'preferences options privacy startup search engine');
     action('Privacy & security settings', '', () => openSettingsPage('privacy'), 'trackers https cookies clear data');
     action('Quick settings', '', () => openDrawer('settings'), 'preferences options');
@@ -1908,6 +1913,7 @@
       emails: () => [...new Set([Profiles.current().email, ...Profiles.list().map((p) => p.email)]
         .filter((e) => e && Profiles.validEmail(e)))],
       avatarFor: (email) => Profiles.avatar(Profiles.list().find((p) => p.email === email) || Profiles.current(), 26),
+      busy: (tab) => Passwords.showing(tab),
     });
     Assistant.init({
       store,
@@ -1932,12 +1938,22 @@
       hostOf,
     });
     wirePermissions();
+    if (bridge.vault) {
+      Passwords.init({
+        bridge: bridge.vault,
+        toast,
+        activeTab,
+        tabById: (wcId) => tabs.find((t) => { try { return !!t.view && t.view.getWebContentsId() === wcId; } catch { return false; } }),
+        onBar: () => Autofill.hide(),
+      });
+    }
     if (bridge.translate) Translate.init({ settings, activeTab, toast, bridge: bridge.translate, openSetup: () => Assistant.open(true) });
     else $('#btn-translate').hidden = true;
     Reader.init({ settings, set: applySetting, activeTab, toast, hostOf, scheme: () => (currentTheme && currentTheme.scheme) || 'dark', onOpen: updateChrome, onClose: updateChrome });
     if (bridge.downloads) Downloads.init({ bridge: bridge.downloads, toast, icon: Icons.download, onStart: downloadStarted });
     else $('#btn-downloads').hidden = true;
     SettingsPage.init({
+      openPasswords: bridge.vault ? () => { SettingsPage.close(); Passwords.open(); } : null,
       downloads: bridge.downloads || null,
       sites: bridge.sites || null,
       sleep: { stats: () => ({ sleeping: tabs.filter((t) => t.sleeping).length, slept: sleepStats.slept }), others: sleepOthersWithToast },
@@ -2010,6 +2026,7 @@
     },
     private: Profiles.isPrivate,
     split: { enter: enterSplit, exit: exitSplit, setRatio: setSplitRatio, state: () => (split ? { ...split, showing: splitShowing() } : null) },
+    passwords: { open: () => Passwords.open(), close: () => Passwords.close(), isOpen: () => Passwords.isOpen() },
     translate: { run: (to) => Translate.run(activeTab(), to), original: () => Translate.original(activeTab()), state: () => Translate.state(activeTab()), stop: () => Translate.stop(activeTab()) },
     reader: { open: () => Reader.open(), close: () => Reader.close(), isOpen: () => Reader.isOpen() },
     settingsPage: { open: (section) => SettingsPage.open(section), isOpen: () => SettingsPage.isOpen() },

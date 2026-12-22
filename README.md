@@ -367,6 +367,13 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
   Note: location needs a Google location key to return a position in Electron-based browsers, so Allow
   may still end with "position unavailable" until a key is added.
 
+- **Passwords** (**Ctrl+Shift+L**, *Passwords* in Ctrl K, or Settings → Privacy & security): when you sign in somewhere,
+  Harx asks whether to save the password, and next time a bar offers to fill it. Nothing is filled until you click.
+  Everything is encrypted on this computer (AES-256-GCM, key made from your master password with scrypt) and locks
+  itself after 10 minutes idle and when the computer sleeps or locks. A password is only ever filled on the exact site
+  it was saved for (https only), private windows never save, and pages cannot reach the vault.
+  **A forgotten master password cannot be recovered**; the only option is to erase the vault.
+  One vault is shared by all profiles. Sign-in boxes inside embedded frames are not handled yet.
 - **Translate page** (globe button in the toolbar, or *Translate this page* / *Translate page to …* in Ctrl K): turns the
   page into your language using Harx's own on-device brain (or your Ollama model). Nothing is sent to a translation
   company. Text is swapped in place, so links and layout stay; code, form fields and `translate="no"` text are left alone.

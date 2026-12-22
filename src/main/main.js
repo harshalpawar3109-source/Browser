@@ -132,6 +132,7 @@ PAGE_SHORTCUTS['ctrl+k'] = 'palette';
 PAGE_SHORTCUTS['ctrl+shift+z'] = 'zen';
 PAGE_SHORTCUTS['ctrl+j'] = 'assistant';
 PAGE_SHORTCUTS['ctrl+,'] = 'settings';
+PAGE_SHORTCUTS['ctrl+shift+l'] = 'passwords';
 PAGE_SHORTCUTS['ctrl+alt+r'] = 'reader';
 PAGE_SHORTCUTS['ctrl+shift+n'] = 'private-window';
 PAGE_SHORTCUTS['ctrl+alt+s'] = 'split';
@@ -226,6 +227,8 @@ app.on('web-contents-created', (_event, contents) => {
       return;
     }
     delete webPreferences.preload;
+    // Harx's own sign-in detector (isolated from page scripts). The reader view needs none.
+    if (!reader) webPreferences.preload = path.join(__dirname, 'guest-login.js');
     webPreferences.nodeIntegration = false;
     webPreferences.nodeIntegrationInSubFrames = false;
     webPreferences.contextIsolation = true;
@@ -491,6 +494,7 @@ app.whenReady().then(() => {
   hardenSession(session.defaultSession);
   serveResources(session.defaultSession);
   registerAiIpc();
+  require('./vault-ipc').register({ userDataDir: app.getPath('userData'), isChromeWindow, isPrivateWindow: fromPrivateWindow });
   // Marks the data folder as Harx's, so the Windows uninstaller only ever offers to delete a folder that is ours.
   try { fs.writeFileSync(path.join(app.getPath('userData'), '.harx-browser'), 'Harx browser data\n', { flag: 'wx' }); } catch { /* already there */ }
 

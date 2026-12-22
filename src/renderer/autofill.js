@@ -87,6 +87,7 @@
 
   function onField(tab, wv) {
     if (!state.enabled || ctx.activeTab() !== tab) return;
+    if (ctx.busy && ctx.busy(tab)) return; // the password bar already covers this sign-in
     const url = wv.getURL();
     const origin = originOf(url);
     if (!origin) return;

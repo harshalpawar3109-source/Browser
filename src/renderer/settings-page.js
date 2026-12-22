@@ -35,7 +35,7 @@
     ['Ctrl T / W', 'New / close tab'], ['Ctrl Shift T', 'Reopen closed tab'], ['Ctrl L', 'Focus address bar'],
     ['Ctrl Tab', 'Next tab (Shift for previous)'], ['Ctrl 1–9', 'Jump to tab'], ['Ctrl F', 'Find in page'],
     ['Ctrl D', 'Bookmark page'], ['Ctrl + / − / 0', 'Zoom'], ['Ctrl K', 'Command palette'],
-    ['Ctrl J', 'Ask Harx'], ['Ctrl ,', 'Settings'], ['Ctrl Shift K', 'Theme gallery'],
+    ['Ctrl Shift L', 'Passwords'], ['Ctrl J', 'Ask Harx'], ['Ctrl ,', 'Settings'], ['Ctrl Shift K', 'Theme gallery'],
     ['Ctrl Shift Z', 'Zen mode'], ['Ctrl Alt R', 'Reader view'], ['Ctrl Shift N', 'New private window'], ['Ctrl Alt S', 'Split view'], ['F11', 'Full screen'],
   ];
 
@@ -102,6 +102,7 @@
         return box;
       } },
       { id: 'private', section: 'privacy', type: 'button', label: 'Private window', hint: 'Ctrl+Shift+N; its own empty session, nothing is saved when you close it', button: 'Open private window', run: () => ctx.newPrivateWindow(), keywords: 'incognito private browsing history trace' },
+      { id: 'passwords', section: 'privacy', type: 'button', label: 'Passwords', hint: 'Ctrl+Shift+L; saved encrypted on this computer behind one master password', button: 'Open password manager', run: () => ctx.openPasswords && ctx.openPasswords(), keywords: 'password manager vault login autofill credentials' },
       { id: 'trackers', section: 'privacy', type: 'toggle', label: 'Block ads and trackers', hint: 'stops known advertising and cross-site tracking hosts from loading inside pages', get: () => privacyState.blockTrackers, set: (v) => priv('blockTrackers', v), keywords: 'tracking prevention adblock itp' },
       { id: 'httpsonly', section: 'privacy', type: 'toggle', label: 'Always use secure connections (HTTPS)', hint: 'upgrade insecure pages to HTTPS; sites on your own network are left alone', get: () => privacyState.httpsOnly, set: (v) => priv('httpsOnly', v), keywords: 'https only ssl tls encrypted' },
       { id: 'gpc', section: 'privacy', type: 'toggle', label: 'Send “Global Privacy Control”', hint: 'tells sites not to sell or share your data', get: () => privacyState.globalPrivacyControl, set: (v) => priv('globalPrivacyControl', v), keywords: 'gpc do not sell' },
