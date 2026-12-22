@@ -314,6 +314,7 @@ function status() {
 
 function registerAiIpc() {
   forgetOldCloudKey();
+  require('./translate').register({ readSettings });
   ipcMain.handle('ai:status', () => status());
   ipcMain.handle('ai:set-settings', (_e, patch = {}) => {
     const s = readSettings();

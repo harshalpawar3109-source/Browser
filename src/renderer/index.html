@@ -39,6 +39,7 @@
         <input id="address" data-testid="address-bar" type="text" spellcheck="false" autocomplete="off"
                placeholder="Search or enter address" aria-label="Address and search bar" />
         <span id="zoom-badge" class="zoom-badge" data-testid="zoom-badge" hidden></span>
+        <button class="icon-btn small" id="btn-translate" data-testid="btn-translate" title="Translate this page" aria-label="Translate this page" aria-pressed="false"></button>
         <button class="icon-btn small" id="btn-split" data-testid="btn-split" title="Split view (Ctrl+Alt+S)" aria-label="Split view" aria-pressed="false"></button>
         <button class="icon-btn small" id="btn-reader" data-testid="btn-reader" title="Reader view (Ctrl+Alt+R)" aria-label="Reader view" aria-pressed="false"></button>
         <button class="icon-btn small" id="btn-bookmark" data-testid="btn-bookmark" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page"></button>
@@ -61,6 +62,15 @@
 
     <main id="stage" data-testid="stage">
       <div id="views"></div>
+      <div id="tr-bar" data-testid="tr-bar" role="status" aria-live="polite" hidden>
+        <span class="tr-ico" id="tr-ico" aria-hidden="true"></span>
+        <span id="tr-text" data-testid="tr-text"></span>
+        <select id="tr-target" data-testid="tr-target" aria-label="Translate to"></select>
+        <button class="tr-btn primary" id="tr-go" data-testid="tr-go" hidden></button>
+        <button class="tr-btn" id="tr-stop" data-testid="tr-stop" hidden>Stop</button>
+        <button class="tr-btn" id="tr-original" data-testid="tr-original" hidden>Show original</button>
+        <button class="tr-x" id="tr-close" data-testid="tr-close" aria-label="Close">✕</button>
+      </div>
       <div id="split-ind" data-testid="split-indicator" hidden aria-hidden="true"></div>
       <div id="split-divider" data-testid="split-divider" role="separator" aria-orientation="vertical" aria-label="Resize split view" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize, double-click to reset" hidden></div>
       <section id="reader" data-testid="reader" aria-label="Reader view" hidden>
@@ -295,6 +305,7 @@
   <script src="home.js"></script>
   <script src="downloads.js"></script>
   <script src="reader.js"></script>
+  <script src="translate.js"></script>
   <script src="groups.js"></script>
   <script src="sleep.js"></script>
   <script src="settings-page.js"></script>

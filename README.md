@@ -367,6 +367,11 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
   Note: location needs a Google location key to return a position in Electron-based browsers, so Allow
   may still end with "position unavailable" until a key is added.
 
+- **Translate page** (globe button in the toolbar, or *Translate this page* / *Translate page to …* in Ctrl K): turns the
+  page into your language using Harx's own on-device brain (or your Ollama model). Nothing is sent to a translation
+  company. Text is swapped in place, so links and layout stay; code, form fields and `translate="no"` text are left alone.
+  A bar offers a translation for pages in another language (never automatic), has *Stop* and *Show original*, and lets you
+  pick another language. Settings → Page & site settings picks the target language and the offer.
 - **Reader view** (book-page button, **Ctrl+Alt+R**, or *Reader view* in Ctrl K): shows the page's article in a calm
   column without menus and ads, with reading time, text size (14–28 px), serif or sans-serif, and light, sepia, dark
   or *match the theme*. Your choices are kept (also under Settings → Appearance). Esc or *Back to page* returns.

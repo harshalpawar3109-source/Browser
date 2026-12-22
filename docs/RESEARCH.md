@@ -38,6 +38,7 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 | Sleep unused tabs (Memory Saver) | Chrome | Performance section: on by default, after 30 min, never-sleep site list, "Sleep other tabs now" |
 | Download manager with progress, pause/resume, safe names, warning for risky files | Chrome, Safari | Toolbar button + panel, Settings → Downloads (folder, ask each time) |
 | Reader view: clean article, size / font / colour (match theme, light, sepia, dark), reading time | Safari, Chrome, Firefox | Toolbar button, Ctrl+Alt+R, palette; Settings → Appearance. Article shown in an isolated, script-free view |
+| Translate page: on-device, in place, offer bar, show original | Chrome, Safari, Edge | Toolbar button, palette; engine is the local brain / Ollama; text only, never markup |
 | Split view: two tabs side by side with a draggable divider | Safari, Edge, Vivaldi | Toolbar button, Ctrl+Alt+S, palette ("Split with …"); the pane you click owns the address bar |
 | Tab groups: name, colour, fold, drag in/out, saved with the session | Chrome, Edge, Safari, Firefox | Right-click a tab or use the palette; the chip leads the group; up to 20 groups |
 | Private window with its own empty session | Safari, Chrome, Firefox | Ctrl+Shift+N; nothing saved, forgotten on close; permission answers and downloads are not remembered |

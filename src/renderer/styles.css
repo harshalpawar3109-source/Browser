@@ -2069,3 +2069,23 @@ body.private #tabbar { box-shadow: inset 0 -2px 0 #6b5aa8; }
 /* The menu sits over the toolbar, so it must be solid in every theme. */
 .ctx-menu { background: #1b1f2b; color: #eef1f8; }
 :root[data-scheme='light'] .ctx-menu { background: #fff; color: #1d2433; }
+
+/* ------------------------------------------------------------------ translate page */
+#tr-bar {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 24px);
+  display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; font-size: 12.5px; color: var(--text);
+  border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 14px 40px -12px var(--shadow);
+  background: #1b1f2b;
+}
+:root[data-scheme='light'] #tr-bar { background: #fff; color: #1d2433; }
+#tr-bar[hidden] { display: none; }
+#tr-bar[data-state='error'] { border-color: #e5675f; }
+#tr-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tr-target { font: inherit; font-size: 12px; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 3px 6px; }
+#tr-target option { color: #1d2433; background: #fff; }
+.tr-btn { appearance: none; font: inherit; font-size: 12px; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+.tr-btn:hover { background: var(--glass-hi); }
+.tr-btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.tr-btn[hidden], #tr-target[hidden] { display: none; }
+.tr-x { appearance: none; border: 0; background: transparent; color: inherit; opacity: 0.7; cursor: pointer; font-size: 13px; padding: 4px 8px; border-radius: 50%; }
+.tr-x:hover { opacity: 1; background: var(--glass-hi); }

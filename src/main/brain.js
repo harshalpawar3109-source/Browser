@@ -274,7 +274,7 @@ const warm = ({ wcId, modelId, systemPrompt, tools }) => queue(wcId, async () =>
   return true;
 });
 
-async function askNow({ wcId, modelId, systemPrompt, text, tools, onText, signal, maxSteps }) {
+async function askNow({ wcId, modelId, systemPrompt, text, tools, onText, signal, maxSteps, temperature = 0.4, maxTokens = 1500 }) {
   if (signal.aborted) throw Object.assign(new Error('Stopped.'), { name: 'AbortError' });
   const L = await lib();
   const session = await sessionFor(wcId, modelId, systemPrompt);
@@ -286,7 +286,7 @@ async function askNow({ wcId, modelId, systemPrompt, text, tools, onText, signal
   // Small models often open with blank lines (an empty thinking block); a speech bubble shouldn't.
   let started = false;
   const reply = await session.prompt(text, {
-    functions,
+    functions: Object.keys(tools).length ? functions : undefined,
     onTextChunk: (chunk) => {
       if (!started) {
         chunk = chunk.replace(/^\s+/, '');
@@ -297,8 +297,8 @@ async function askNow({ wcId, modelId, systemPrompt, text, tools, onText, signal
     },
     signal,
     budgets: { thoughtTokens: 0 }, // answer straight away: replies are short and often spoken
-    maxTokens: 1500,
-    temperature: 0.4,
+    maxTokens,
+    temperature,
   });
   return reply.trim();
 }

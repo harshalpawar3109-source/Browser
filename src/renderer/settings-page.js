@@ -141,6 +141,8 @@
       // ---- Page & site settings
       { id: 'zoom', section: 'sites', type: 'select', label: 'Default page zoom', hint: 'new tabs open at this size', options: ZOOM_OPTIONS, get: () => String(s.defaultZoom), set: (v) => set('defaultZoom', Number(v)), keywords: 'font size magnify accessibility larger' },
 
+      { id: 'translateto', section: 'sites', type: 'select', label: 'Translate pages into', hint: 'done by Harx’s own brain on this computer; a bigger brain translates better', options: window.AuraTranslate.LANGS.map(([c, n]) => [c, n]), get: () => s.translateTo, set: (v) => set('translateTo', v), keywords: 'language translation translate' },
+      { id: 'translateoffer', section: 'sites', type: 'toggle', label: 'Offer to translate pages in other languages', hint: 'a bar asks first; nothing is translated until you say so', get: () => s.translateOffer, set: (v) => set('translateOffer', v), keywords: 'language translation translate offer' },
       { id: 'sitelist', section: 'sites', type: 'custom', label: 'Site permissions', hint: 'sites you have allowed or blocked for notifications, location, camera and microphone; anything not listed asks you first', keywords: 'permissions location camera microphone mic notifications allow block per site exceptions', render: renderSites },
 
       // ---- Default browser (Windows has a Default apps page we can open)

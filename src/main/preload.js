@@ -14,6 +14,11 @@ contextBridge.exposeInMainWorld('aura', {
   newWindow: (profile, url) => ipcRenderer.send('win:new', { profile, url }),
   onWindowState: (fn) => ipcRenderer.on('win:state', (_e, state) => fn(state)),
   onOpenTab: (fn) => ipcRenderer.on('browser:open-tab', (_e, url) => fn(url)),
+  translate: {
+    status: () => ipcRenderer.invoke('translate:status'),
+    batch: (req) => ipcRenderer.invoke('translate:batch', req),
+    stop: () => ipcRenderer.send('translate:stop'),
+  },
   newPrivateWindow: () => ipcRenderer.send('win:new-private'),
   onViewFocus: (fn) => ipcRenderer.on('browser:view-focus', (_e, id) => fn(id)),
   onCommand: (fn) => ipcRenderer.on('browser:command', (_e, cmd) => fn(cmd)),

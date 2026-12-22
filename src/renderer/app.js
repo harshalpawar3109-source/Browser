@@ -21,12 +21,13 @@
   const Downloads = window.AuraDownloads;
   const Reader = window.AuraReader;
   const Groups = window.AuraGroups;
+  const Translate = window.AuraTranslate;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
     platform: 'web',
     minimize() {}, toggleMaximize() {}, close() {}, toggleFullscreen() {}, openExternal() {},
-    clearBrowsingData: async () => true, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
+    clearBrowsingData: async () => true, translate: null, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
     onWindowState() {}, onOpenTab() {}, onCommand() {},
   };
 
@@ -83,6 +84,8 @@
     sleepTabs: true, // put tabs you have not used for a while to sleep
     sleepAfter: 30, // minutes
     sleepNever: '', // sites that never sleep, one per line
+    translateTo: window.AuraTranslate.normLang(navigator.language) || 'en', // Translate page: the language pages are turned into
+    translateOffer: true, // offer (never auto-run) a translation for pages in another language
     readerSize: 19, // Reader view: text size in px (14-28)
     readerFont: 'serif', // 'serif' | 'sans'
     readerTone: 'match', // 'match' | 'light' | 'sepia' | 'dark'
@@ -173,6 +176,7 @@
   function paintIcons() {
     $('#btn-new-tab').innerHTML = Icons.plus;
     $('#btn-reader').innerHTML = Icons.reader;
+    $('#btn-translate').innerHTML = Icons.translate;
     $('#btn-split').innerHTML = Icons.split;
     $('#btn-back').innerHTML = Icons.back;
     $('#btn-forward').innerHTML = Icons.forward;
@@ -262,6 +266,7 @@
       tab.loading = false;
       renderTabs();
       if (isActive()) updateChrome();
+      Translate.probe(tab);
     });
     const onNavigate = (e) => {
       if (e.isMainFrame === false) return;
@@ -271,7 +276,7 @@
       renderTabs();
       if (isActive()) updateChrome();
     };
-    wv.addEventListener('did-navigate', (e) => { if (Reader.tabId() === tab.id) Reader.close(); tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
+    wv.addEventListener('did-navigate', (e) => { if (Reader.tabId() === tab.id) Reader.close(); Translate.reset(tab); tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
     wv.addEventListener('did-navigate-in-page', onNavigate);
     wv.addEventListener('page-title-updated', (e) => {
       tab.title = e.title || hostOf(tab.url);
@@ -891,6 +896,10 @@
     const rd = $('#btn-reader');
     rd.disabled = !/^https?:/i.test(tab.url || '');
     rd.setAttribute('aria-pressed', String(Reader.tabId() === tab.id));
+    const tr = $('#btn-translate');
+    tr.disabled = !/^https?:/i.test(tab.url || '');
+    tr.setAttribute('aria-pressed', String(!!(tab.tr && tab.tr.translated)));
+    Translate.paint();
 
     const badge = $('#zoom-badge');
     badge.hidden = tab.zoom === 1 || isNew;
@@ -1324,6 +1333,7 @@
       case 'readerSize':
       case 'readerFont':
       case 'readerTone': Reader.restyle(); break;
+      case 'translateTo': Translate.paint(); break;
       case 'engine': $('#nt-engine').textContent = (ENGINES[settings.engine] || ENGINES.duckduckgo).name; break;
       default: break;
     }
@@ -1644,6 +1654,7 @@
     $('#btn-home').addEventListener('click', () => navigate(NEWTAB));
     $('#btn-bookmark').addEventListener('click', toggleBookmark);
     $('#btn-reader').addEventListener('click', () => Reader.open());
+    $('#btn-translate').addEventListener('click', () => { const t = activeTab(); if (t && !(t.tr && t.tr.state === 'working')) Translate.run(t, settings.translateTo); });
     $('#btn-themes').addEventListener('click', () => runCommand('themes'));
     $('#btn-settings').addEventListener('click', () => (drawerOpen() ? closeDrawer() : openDrawer('settings')));
     $('#err-retry').addEventListener('click', () => {
@@ -1841,6 +1852,10 @@
       action(folded ? 'Fold all tab groups' : 'Open all tab groups', '', () => groups.forEach((g) => setGroup(g.id, { collapsed: folded })), 'collapse expand tab groups');
     }
     if (bridge.newPrivateWindow) action('New private window', 'Ctrl Shift N', () => bridge.newPrivateWindow(), 'incognito private browsing no history trace');
+    if (bridge.translate && tab0() && /^https?:/i.test(tab0().url || '')) {
+      action('Translate this page', '', () => Translate.run(activeTab(), settings.translateTo), 'language translation translate foreign hindi spanish french german');
+      if (tab0().tr && tab0().tr.translated) action('Show original language', '', () => Translate.original(activeTab()), 'translate undo untranslate original');
+    }
     action(splitShowing() ? 'Leave split view' : 'Split view', 'Ctrl Alt S', () => enterSplit(), 'side by side two pages tabs compare');
     action(Reader.isOpen() ? 'Leave Reader view' : 'Reader view', 'Ctrl Alt R', () => Reader.open(), 'article reading clean distraction-free text simple');
     action('Ask Harx', 'Ctrl J', () => Assistant.open(true), 'ai assistant chat brain help summarise question', 7);
@@ -1849,6 +1864,7 @@
     Themes.list.forEach((t) => items.push({ kind: 'Theme', title: t.name, hint: t.mood, run: () => chooseTheme(t.id, null), weight: 2, keywords: 'theme' }));
     Profiles.list().filter((p) => p.id !== Profiles.currentId).forEach((p) => items.push({ kind: 'Profile', title: p.name, hint: p.email, run: () => openProfileWindow(p.id), weight: 3, keywords: `profile account ${p.email}` }));
     if (q) {
+      if (bridge.translate && /transl|lang/i.test(q)) Translate.LANGS.forEach(([c, n]) => items.push({ kind: 'Action', title: `Translate page to ${n}`, hint: '', run: () => Translate.run(activeTab(), c), weight: 3, keywords: `translate language ${n}` }));
       tabs.filter((t) => t.id !== activeId && t.url !== NEWTAB).forEach((t) => items.push({ kind: 'Action', title: `Split with ${t.title}`, hint: hostOf(t.url), run: () => enterSplit(t.id), weight: 4, keywords: `split view side by side ${t.url}` }));
       bookmarks.forEach((b) => items.push({ kind: 'Bookmark', title: b.title, hint: hostOf(b.url), run: () => navigate(b.url), weight: 5, keywords: b.url }));
       history.slice(0, 120).forEach((h) => items.push({ kind: 'History', title: h.title || hostOf(h.url), hint: hostOf(h.url), run: () => navigate(h.url), weight: 1, keywords: h.url }));
@@ -1916,6 +1932,8 @@
       hostOf,
     });
     wirePermissions();
+    if (bridge.translate) Translate.init({ settings, activeTab, toast, bridge: bridge.translate, openSetup: () => Assistant.open(true) });
+    else $('#btn-translate').hidden = true;
     Reader.init({ settings, set: applySetting, activeTab, toast, hostOf, scheme: () => (currentTheme && currentTheme.scheme) || 'dark', onOpen: updateChrome, onClose: updateChrome });
     if (bridge.downloads) Downloads.init({ bridge: bridge.downloads, toast, icon: Icons.download, onStart: downloadStarted });
     else $('#btn-downloads').hidden = true;
@@ -1992,6 +2010,7 @@
     },
     private: Profiles.isPrivate,
     split: { enter: enterSplit, exit: exitSplit, setRatio: setSplitRatio, state: () => (split ? { ...split, showing: splitShowing() } : null) },
+    translate: { run: (to) => Translate.run(activeTab(), to), original: () => Translate.original(activeTab()), state: () => Translate.state(activeTab()), stop: () => Translate.stop(activeTab()) },
     reader: { open: () => Reader.open(), close: () => Reader.close(), isOpen: () => Reader.isOpen() },
     settingsPage: { open: (section) => SettingsPage.open(section), isOpen: () => SettingsPage.isOpen() },
     assistant: { parseQuick: Assistant.parseQuick, ask: Assistant.ask, isOpen: Assistant.isOpen },
