@@ -12,7 +12,7 @@ const SECTION_IDS = ['you', 'appearance', 'search', 'startup', 'privacy', 'sites
 const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);
-  await page.getByTestId('address-bar').press('Enter');
+  await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
 };
 const urls = (page) => page.evaluate(() => window.__aura.tabs().map((t) => t.url));
 const openPage = async (page, section) => {

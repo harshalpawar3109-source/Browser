@@ -24,12 +24,14 @@
   const Translate = window.AuraTranslate;
   const Passwords = window.AuraPasswords;
   const Zoom = window.AuraZoom;
+  const Sync = window.AuraSync;
+  const SYNCED_STORE = ['settings', 'bookmarks', 'quicklinks', 'zooms'];
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
     platform: 'web',
     minimize() {}, toggleMaximize() {}, close() {}, toggleFullscreen() {}, openExternal() {},
-    clearBrowsingData: async () => true, spell: null, translate: null, vault: null, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
+    clearBrowsingData: async () => true, sync: null, spell: null, translate: null, vault: null, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
     onWindowState() {}, onOpenTab() {}, onCommand() {},
   };
 
@@ -65,6 +67,7 @@
     set(key, value) {
       if (Profiles.isPrivate) { memory.set(key, JSON.stringify(value)); return; }
       try { localStorage.setItem(`${Profiles.storePrefix}${key}`, JSON.stringify(value)); } catch { /* quota */ }
+      if (SYNCED_STORE.includes(key)) window.AuraSync.touch();
     },
   };
 
@@ -1356,12 +1359,43 @@
       settings[k] = d && typeof d === 'object' ? JSON.parse(JSON.stringify(d)) : d;
     });
     saveSettings();
+    refreshAll();
+  }
+
+  function refreshAll() {
     applyTheme(effectiveThemeId());
     applyFxPlacement();
     renderBookmarks();
     Dashboard.render();
     tickClock();
     syncDrawerSettings();
+  }
+
+  /* ------------------------------------------------------------ sync */
+  const SYNCED_SETTINGS = ['theme', 'auto', 'effects', 'intensity', 'overPages', 'engine', 'bookmarksBar', 'dashboard', 'name', 'city',
+    'startup', 'startupPages', 'defaultZoom', 'suggestHistory', 'sleepTabs', 'sleepAfter', 'sleepNever', 'translateTo', 'translateOffer',
+    'readerSize', 'readerFont', 'readerTone'];
+  const syncCollect = () => JSON.parse(JSON.stringify({
+    bookmarks,
+    quickLinks,
+    settings: Object.fromEntries(SYNCED_SETTINGS.map((k) => [k, settings[k]])),
+    zooms,
+  }));
+  function syncApply(data) {
+    const now = syncCollect();
+    const differs = (k) => JSON.stringify(now[k]) !== JSON.stringify(data[k]);
+    if (differs('bookmarks')) { bookmarks = data.bookmarks; saveBookmarks(); renderBookmarks(); updateChrome(); }
+    if (differs('quickLinks')) { quickLinks = data.quickLinks; saveLinks(); renderQuickLinks(); }
+    if (differs('zooms')) { zooms = Zoom.clean(data.zooms); store.set('zooms', zooms); tabs.forEach(applyZoom); updateChrome(); }
+    let changed = false;
+    SYNCED_SETTINGS.forEach((k) => {
+      const v = data.settings[k];
+      if (v === undefined || v === settings[k] || typeof v !== typeof DEFAULT_SETTINGS[k]) return;
+      if (k === 'theme' && !window.AuraThemes.byId[v]) return;
+      settings[k] = v;
+      changed = true;
+    });
+    if (changed) { saveSettings(); refreshAll(); }
   }
 
   /** Clear browsing data for this profile: any of history, cookies (signs you out) and cache. */
@@ -1964,7 +1998,11 @@
     Reader.init({ settings, set: applySetting, activeTab, toast, hostOf, scheme: () => (currentTheme && currentTheme.scheme) || 'dark', onOpen: updateChrome, onClose: updateChrome });
     if (bridge.downloads) Downloads.init({ bridge: bridge.downloads, toast, icon: Icons.download, onStart: downloadStarted });
     else $('#btn-downloads').hidden = true;
+    if (bridge.sync && !Profiles.isPrivate) {
+      Sync.init({ bridge: bridge.sync, store, profile: Profiles.storePrefix, collect: syncCollect, apply: syncApply });
+    }
     SettingsPage.init({
+      sync: bridge.sync && !Profiles.isPrivate ? Sync : null,
       spell: bridge.spell || null,
       zoomSites: { count: () => Object.keys(zooms).length, forget: () => { zooms = {}; store.set('zooms', zooms); tabs.forEach(applyZoom); updateChrome(); } },
       openPasswords: bridge.vault ? () => { SettingsPage.close(); Passwords.open(); } : null,

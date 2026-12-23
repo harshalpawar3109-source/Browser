@@ -10,6 +10,7 @@
     { id: 'appearance', title: 'Appearance', icon: '◐' },
     { id: 'search', title: 'Search & address bar', icon: '⌕' },
     { id: 'startup', title: 'On startup', icon: '⏻' },
+    { id: 'sync', title: 'Sync', icon: '⇅' },
     { id: 'privacy', title: 'Privacy & security', icon: '⛨' },
     { id: 'performance', title: 'Performance', icon: '⚡' },
     { id: 'downloads', title: 'Downloads', icon: '⭳' },
@@ -90,6 +91,9 @@
       // ---- On startup
       { id: 'startup', section: 'startup', type: 'select', label: 'When Harx opens', options: STARTUP_OPTIONS, get: () => s.startup, set: (v) => set('startup', v), keywords: 'restore tabs session homepage' },
       { id: 'startuppages', section: 'startup', type: 'textarea', label: 'Pages to open', hint: 'one address per line; used by “Open specific pages”', placeholder: 'https://example.com', get: () => s.startupPages, set: (v) => set('startupPages', v), keywords: 'homepage' },
+
+      // ---- Sync
+      { id: 'sync', section: 'sync', type: 'custom', label: 'Sync through your own folder', hint: 'bookmarks, quick links, settings and zoom, encrypted with your passphrase. Passwords and history are not synced', keywords: 'sync backup other computer onedrive google drive dropbox bookmarks', render: renderSync },
 
       // ---- Privacy & security
       { id: 'report', section: 'privacy', type: 'custom', label: 'Privacy report', hint: 'what Harx kept off your back since it started', keywords: 'trackers blocked count safari', render: () => {
@@ -201,6 +205,53 @@
     render();
   }
   const langLabel = (code) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; } };
+
+  let syncFolder = ''; // chosen, not yet connected
+  let syncPass = '';
+  let syncMessage = '';
+  function renderSync() {
+    const wrap = el('div', { class: 'sp-sync', 'data-testid': 'sync-box' });
+    if (!ctx.sync) { wrap.append(el('p', { class: 'sp-hint', text: 'Not available in a private window.' })); return wrap; }
+    const st = ctx.sync.status();
+    const choose = (text) => el('button', { class: 'pill-btn ghost', text, 'data-testid': 'sync-choose', onclick: async () => {
+      const f = await ctx.sync.chooseFolder();
+      if (f) { syncFolder = f; syncMessage = ''; render(); }
+    } });
+    const off = () => el('button', { class: 'pill-btn ghost', text: 'Turn off', 'data-testid': 'sync-off', onclick: async () => { syncFolder = ''; syncPass = ''; await ctx.sync.disconnect(); render(); } });
+    const folder = syncFolder || st.folder;
+    if (folder) wrap.append(el('code', { class: 'sp-path', text: folder, 'data-testid': 'sync-folder' }));
+    if (st.ready && !syncFolder) {
+      wrap.append(
+        el('span', { class: 'sp-hint', 'data-testid': 'sync-last', text: st.lastSync ? `Last synced at ${new Date(st.lastSync).toLocaleTimeString()}` : 'Not synced yet' }),
+        el('div', { class: 'sp-folder' }, [
+          el('button', { class: 'pill-btn', text: 'Sync now', 'data-testid': 'sync-now', onclick: () => ctx.sync.now() }),
+          choose('Another folder…'), off(),
+        ]),
+      );
+    } else if (folder) {
+      const input = el('input', { type: 'password', class: 'sp-search', placeholder: 'Sync passphrase (8 or more characters)', 'aria-label': 'Sync passphrase', autocomplete: 'off', 'data-testid': 'sync-pass' });
+      input.value = syncPass;
+      input.addEventListener('input', () => { syncPass = input.value; });
+      wrap.append(
+        el('span', { class: 'sp-hint', text: `Use the same passphrase on every computer. Harx cannot recover it.${st.remembers ? '' : ' This system cannot store it safely, so you will type it after each start.'}` }),
+        input,
+        el('div', { class: 'sp-folder' }, [
+          el('button', { class: 'pill-btn', text: 'Turn on sync', 'data-testid': 'sync-connect', onclick: async () => {
+            const r = await ctx.sync.connect(syncPass);
+            syncMessage = r.ok ? '' : r.error;
+            if (r.ok) { syncFolder = ''; syncPass = ''; }
+            render();
+          } }),
+          choose('Another folder…'), st.folder ? off() : null,
+        ]),
+      );
+    } else {
+      wrap.append(el('div', { class: 'sp-folder' }, [choose('Choose a folder…')]));
+    }
+    const msg = syncMessage || st.error;
+    if (msg) wrap.append(el('p', { class: 'sp-error', role: 'alert', 'data-testid': 'sync-error', text: msg }));
+    return wrap;
+  }
 
   function renderClear() {
     const wrap = el('div', { class: 'sp-clear' });
@@ -377,6 +428,7 @@
     refreshSites(true);
     refreshDownloads(true);
     refreshSpell(true);
+    if (ctx.sync) ctx.sync.refresh().then(render);
     root.querySelector('.sp-search').focus(); // right away: a delayed focus could steal it from a field you already clicked
   }
   function close() {
@@ -386,6 +438,7 @@
 
   function init(context) {
     ctx = context;
+    if (ctx.sync) ctx.sync.onChange(() => { if (isOpen()) render(); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && isOpen()) { e.stopPropagation(); close(); }
     }, true);

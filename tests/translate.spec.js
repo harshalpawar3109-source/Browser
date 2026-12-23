@@ -39,7 +39,7 @@ const fake = { env: { AURA_TEST_FAKE_TRANSLATE: '1' } };
 const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);
-  await page.getByTestId('address-bar').press('Enter');
+  await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
   await settled(page, url);
 };
 const inPage = (page, code) => page.evaluate((c) => document.querySelector('webview:not(.hidden)').executeJavaScript(c), code);

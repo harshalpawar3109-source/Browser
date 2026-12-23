@@ -39,6 +39,7 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 | Download manager with progress, pause/resume, safe names, warning for risky files | Chrome, Safari | Toolbar button + panel, Settings → Downloads (folder, ask each time) |
 | Reader view: clean article, size / font / colour (match theme, light, sepia, dark), reading time | Safari, Chrome, Firefox | Toolbar button, Ctrl+Alt+R, palette; Settings → Appearance. Article shown in an isolated, script-free view |
 | Translate page: on-device, in place, offer bar, show original | Chrome, Safari, Edge | Toolbar button, palette; engine is the local brain / Ollama; text only, never markup |
+| Sync across computers | Chrome, Safari, Firefox | Settings → Sync; encrypted file in a folder you choose (no server); bookmarks, quick links, settings, zoom |
 | Zoom remembered per site; spell-check on/off and language | Chrome, Firefox, Safari | Settings → Page & site settings |
 | Password manager: save and fill offers, generator, master password, auto-lock | Chrome, Safari, Firefox (primary password) | Ctrl+Shift+L; vault encrypted in the main process; exact-origin fill |
 | Split view: two tabs side by side with a draggable divider | Safari, Edge, Vivaldi | Toolbar button, Ctrl+Alt+S, palette ("Split with …"); the pane you click owns the address bar |
@@ -51,7 +52,7 @@ Themes, Style Studio, profiles with their own logins (same idea as Safari Profil
 
 ## Not done yet (candidates, roughly by value)
 
-1. **Sync** of bookmarks and settings between computers (needs a server or the user's own storage).
+Every candidate from the first research round is built. Possible next: password sync, passwords in embedded frames, an independent security review.
 
 ## Sources
 

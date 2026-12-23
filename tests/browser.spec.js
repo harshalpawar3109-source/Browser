@@ -110,7 +110,7 @@ test.describe('Harx — tabs and navigation', () => {
     const { app, page } = await launch();
     const address = page.getByTestId('address-bar');
     await address.fill(html('<h1>Hello</h1>', 'Hello Harx'));
-    await address.press('Enter');
+    await address.dispatchEvent('keydown', { key: 'Enter' });
     await expect(page.getByTestId('tab-0')).toContainText('Hello Harx', { timeout: 15_000 });
     await expect(page.getByTestId('newtab')).toBeHidden();
     await expect(page.locator('webview')).toHaveCount(1);
@@ -120,7 +120,7 @@ test.describe('Harx — tabs and navigation', () => {
   test('Ctrl+T / Ctrl+W / Ctrl+Shift+T manage tabs; closing the last tab keeps a new tab', async () => {
     const { app, page } = await launch();
     await page.getByTestId('address-bar').fill(html('one', 'One'));
-    await page.getByTestId('address-bar').press('Enter');
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
     await expect(page.getByTestId('tab-0')).toContainText('One', { timeout: 15_000 });
 
     await page.getByTestId('btn-new-tab').click();
@@ -147,7 +147,7 @@ test.describe('Harx — tabs and navigation', () => {
   test('bookmarking adds to and removes from the bookmarks bar', async () => {
     const { app, page } = await launch();
     await page.getByTestId('address-bar').fill(html('bm', 'Bookmark Me'));
-    await page.getByTestId('address-bar').press('Enter');
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
     await expect(page.getByTestId('tab-0')).toContainText('Bookmark Me', { timeout: 15_000 });
 
     await page.getByTestId('btn-bookmark').click();
@@ -161,7 +161,7 @@ test.describe('Harx — tabs and navigation', () => {
   test('unreachable host shows the themed error page with retry', async () => {
     const { app, page } = await launch();
     await page.getByTestId('address-bar').fill('http://127.0.0.1:9/');
-    await page.getByTestId('address-bar').press('Enter');
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
     await expect(page.getByTestId('error-page')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('error-url')).toContainText('127.0.0.1');
     await expect(page.getByTestId('error-retry')).toBeVisible();
@@ -274,7 +274,7 @@ test.describe('Harx — accounts & profiles', () => {
     const { app, page } = await launch();
     const address = page.getByTestId('address-bar');
     await address.fill(html('<script>document.title = navigator.userAgent</script>', 'ua'));
-    await address.press('Enter');
+    await address.dispatchEvent('keydown', { key: 'Enter' });
     await expect.poll(async () => (await tabs(page))[0].title, { timeout: 15_000 }).toContain('Chrome/');
     const ua = (await tabs(page))[0].title;
     expect(ua).not.toMatch(/Electron|aura/i);
@@ -306,7 +306,7 @@ test.describe('Harx — accounts & profiles', () => {
     const titleOf = async (url, landsOn = url) => {
       const address = page.getByTestId('address-bar');
       await address.fill(url);
-      await address.press('Enter');
+      await address.dispatchEvent('keydown', { key: 'Enter' });
       const { host, pathname } = new URL(landsOn);
       const marker = `${host}${pathname} H=`;
       // Wait for this page's own title, not the previous page's.

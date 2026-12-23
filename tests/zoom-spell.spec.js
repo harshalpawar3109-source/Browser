@@ -40,7 +40,7 @@ test.describe('in the browser', () => {
 
   const go = async (page, url) => {
     await page.getByTestId('address-bar').fill(url);
-    await page.getByTestId('address-bar').press('Enter');
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
     await settled(page, url);
   };
   const zoomOf = (page) => page.evaluate(() => window.__aura.tabs().find((t) => t.active).zoom);

@@ -62,7 +62,7 @@ async function threeTabs(page) {
   for (const n of ['one', 'two', 'three']) {
     await page.getByTestId('btn-new-tab').click();
     await page.getByTestId('address-bar').fill(html(`<h1>${n}</h1>`, n));
-    await page.getByTestId('address-bar').press('Enter');
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
     await expect.poll(() => page.evaluate((t) => window.__aura.tabs().some((x) => x.title === t && !x.loading), n)).toBe(true);
   }
   return (await tabs(page)).slice(1).map((t) => t.id);

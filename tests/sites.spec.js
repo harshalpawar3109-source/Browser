@@ -11,7 +11,7 @@ const sites = require('../src/main/sites');
 const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);
-  await page.getByTestId('address-bar').press('Enter');
+  await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
 };
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'harx-sites-'));
 

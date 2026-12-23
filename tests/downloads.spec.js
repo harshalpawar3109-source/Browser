@@ -68,7 +68,7 @@ async function start({ folder = tmp(), profileDir } = {}) {
 const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);
-  await page.getByTestId('address-bar').press('Enter');
+  await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
 };
 const rows = (page) => page.evaluate(() => window.aura.downloads.list());
 const waitDone = (page, n = 1) => expect.poll(async () => (await rows(page)).filter((d) => d.state === 'completed').length, { timeout: 20000 }).toBeGreaterThanOrEqual(n);

@@ -44,6 +44,13 @@ contextBridge.exposeInMainWorld('aura', {
     get: () => ipcRenderer.invoke('spell:get'),
     set: (patch) => ipcRenderer.invoke('spell:set', patch),
   },
+  sync: {
+    status: (profile) => ipcRenderer.invoke('sync:status', { profile }),
+    chooseFolder: (profile) => ipcRenderer.invoke('sync:choose-folder', { profile }),
+    connect: (profile, passphrase) => ipcRenderer.invoke('sync:connect', { profile, passphrase }),
+    disconnect: (profile) => ipcRenderer.invoke('sync:disconnect', { profile }),
+    run: (profile, local, base) => ipcRenderer.invoke('sync:run', { profile, local, base }),
+  },
   newPrivateWindow: () => ipcRenderer.send('win:new-private'),
   onViewFocus: (fn) => ipcRenderer.on('browser:view-focus', (_e, id) => fn(id)),
   onCommand: (fn) => ipcRenderer.on('browser:command', (_e, cmd) => fn(cmd)),

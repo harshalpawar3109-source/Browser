@@ -315,7 +315,7 @@ test.describe("the brain's tool loop (scripted stand-in engine)", () => {
     const site = await pageServer();
     const { app, page } = await launch({ env: readyBrainEnv() });
     await page.getByTestId('address-bar').fill(site.url);
-    await page.getByTestId('address-bar').press('Enter').catch(() => {});
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' }).catch(() => {});
     await expect.poll(() => page.evaluate(() => window.__aura.tabs()[0].title)).toBe('Fees page');
     await page.getByTestId('btn-ai').click();
     await ask(page, 'call click_on_page {"text":"Delete account"}\ncall click_on_page {"text":"Read more"}');
@@ -449,7 +449,7 @@ test.describe('voice', () => {
     // A real web page (local http counts as a secure context, so it does have the mic API).
     const site = await pageServer();
     await page.getByTestId('address-bar').fill(site.url);
-    await page.getByTestId('address-bar').press('Enter').catch(() => {});
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' }).catch(() => {});
     await expect.poll(() => page.evaluate(() => window.__aura.tabs()[0].title)).toBe('Fees page');
     // A web page is never handed the microphone silently: the person is asked, and Block refuses it.
     const inPage = (code) => page.evaluate((c) => document.querySelector('#views webview:not(.hidden)').executeJavaScript(c), code);
@@ -478,7 +478,7 @@ test.describe('aura-res:// resources', () => {
     expect(await status('aura-res://nope/x')).toBe(404);
 
     await page.getByTestId('address-bar').fill(html('<p>x</p>', 'Res test'));
-    await page.getByTestId('address-bar').press('Enter').catch(() => {});
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' }).catch(() => {});
     await expect.poll(() => page.evaluate(() => window.__aura.tabs()[0].title)).toBe('Res test');
     const fromPage = await page.evaluate(() => document.querySelector('#views webview:not(.hidden)')
       .executeJavaScript(`fetch('aura-res://lib/transformers.js').then((r) => 'reached ' + r.status, () => 'blocked')`));

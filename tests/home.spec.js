@@ -247,7 +247,7 @@ test.describe('customize home', () => {
   test('opening the editor away from the new tab says where to look', async () => {
     const { app, page } = await launch();
     await page.getByTestId('address-bar').fill(html('<h1>Hi</h1>', 'A page'));
-    await page.getByTestId('address-bar').press('Enter');
+    await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
     await expect.poll(() => page.evaluate(() => window.__aura.tabs()[0].url)).toContain('data:text/html');
     await page.getByTestId('btn-settings').click();
     await page.getByTestId('drawer-tab-home').click();

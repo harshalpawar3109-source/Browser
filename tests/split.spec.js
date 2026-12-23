@@ -17,7 +17,7 @@ async function serve() {
 const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);
-  await page.getByTestId('address-bar').press('Enter');
+  await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
   await settled(page, url);
 };
 const tabs = (page) => page.evaluate(() => window.__aura.tabs());
@@ -30,7 +30,7 @@ async function twoPanes(page, base) {
   await go(page, `${base}/a`);
   await page.getByTestId('btn-split').click();
   await page.getByTestId('address-bar').fill(`${base}/b`);
-  await page.getByTestId('address-bar').press('Enter');
+  await page.getByTestId('address-bar').dispatchEvent('keydown', { key: 'Enter' });
   await settled(page, `${base}/b`);
 }
 

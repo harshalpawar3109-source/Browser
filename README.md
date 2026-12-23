@@ -376,6 +376,10 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
   One vault is shared by all profiles. Sign-in boxes inside embedded frames are not handled yet.
 - **Zoom per site and spell-check**: a site you zoom (Ctrl + / −) opens that way next time; Settings → Page & site settings
   forgets them, switches spell-check off, or picks its language (the dictionary is downloaded once from Google).
+- **Sync** (Settings → Sync): pick a folder that OneDrive, Google Drive or Dropbox already copies between your computers
+  (or a USB stick), set one passphrase, and do the same on the other computer. Bookmarks, quick links, settings and zoom
+  levels are merged through one encrypted file. There is no Harx server or account. Passwords and history are not synced.
+  Harx cannot recover the passphrase.
 - **Translate page** (globe button in the toolbar, or *Translate this page* / *Translate page to …* in Ctrl K): turns the
   page into your language using Harx's own on-device brain (or your Ollama model). Nothing is sent to a translation
   company. Text is swapped in place, so links and layout stay; code, form fields and `translate="no"` text are left alone.

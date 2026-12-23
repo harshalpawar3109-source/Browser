@@ -499,6 +499,7 @@ app.whenReady().then(() => {
   serveResources(session.defaultSession);
   registerAiIpc();
   spell.init(app.getPath('userData'));
+  require('./sync-ipc').register({ userDataDir: app.getPath('userData'), isChromeWindow, isPrivateWindow: fromPrivateWindow });
   require('./vault-ipc').register({ userDataDir: app.getPath('userData'), isChromeWindow, isPrivateWindow: fromPrivateWindow });
   // Marks the data folder as Harx's, so the Windows uninstaller only ever offers to delete a folder that is ours.
   try { fs.writeFileSync(path.join(app.getPath('userData'), '.harx-browser'), 'Harx browser data\n', { flag: 'wx' }); } catch { /* already there */ }
