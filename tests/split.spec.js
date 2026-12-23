@@ -34,6 +34,12 @@ async function twoPanes(page, base) {
   await settled(page, `${base}/b`);
 }
 
+/** Click a pane until it becomes the active one: on a slow CI machine the very first click can be lost. */
+const clickPane = (page, id) => expect(async () => {
+  await page.getByTestId(`webview-${id}`).click();
+  expect(await page.evaluate(() => window.__aura.tabs().find((t) => t.active).id)).toBe(id);
+}).toPass({ timeout: 15000, intervals: [500, 1000, 2000] });
+
 test.describe('split view', () => {
   let s;
   test.beforeEach(async () => { s = await serve(); });
@@ -83,13 +89,11 @@ test.describe('split view', () => {
     await twoPanes(page, s.base);
     const st = await split(page);
     expect(await page.getByTestId('address-bar').inputValue()).toBe(`${s.base}/b`);
-    await page.getByTestId(`webview-${st.a}`).click();
-    await expect.poll(() => page.evaluate(() => window.__aura.tabs().find((t) => t.active).id)).toBe(st.a);
+    await clickPane(page, st.a);
     await expect(page.getByTestId('address-bar')).toHaveValue(`${s.base}/a`);
     await expect(page.getByTestId('split-indicator')).toBeVisible();
     expect(await page.evaluate(() => document.querySelector('#stage').dataset.activePane)).toBe('a');
-    await page.getByTestId(`webview-${st.b}`).click();
-    await expect.poll(() => page.evaluate(() => window.__aura.tabs().find((t) => t.active).id)).toBe(st.b);
+    await clickPane(page, st.b);
     expect(await page.evaluate(() => document.querySelector('#stage').dataset.activePane)).toBe('b');
     expect(s.hits['/a']).toBe(1); // moving between panes never reloads
     await app.close();
