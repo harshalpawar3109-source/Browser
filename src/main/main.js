@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const spell = require('./spell');
 const privacy = require('./privacy');
 const sites = require('./sites');
 const downloads = require('./downloads');
@@ -340,6 +341,7 @@ ipcMain.handle('privacy:startup-clear', (_e, profile) => {
 
 // Every profile gets its own session (cookies, logins, cache). Give each the same rules.
 function hardenSession(ses) {
+  spell.track(ses);
   ses.setUserAgent(CLEAN_UA);
   // Request headers: every request to a sign-in host carries the real UA (redirects and sub-requests too).
   // A page load anywhere else gets the clean UA, even right after leaving a sign-in page.
@@ -459,6 +461,8 @@ ipcMain.handle('downloads:open-folder', async (e) => {
 });
 
 app.on('session-created', hardenSession);
+ipcMain.handle('spell:get', (e) => (isChromeWindow(e.sender) ? spell.get() : null));
+ipcMain.handle('spell:set', (e, patch) => (isChromeWindow(e.sender) ? spell.set(patch || {}) : null));
 
 function isChromeWindow(wc) {
   if (!wc || wc.getType() !== 'window') return false;
@@ -494,6 +498,7 @@ app.whenReady().then(() => {
   hardenSession(session.defaultSession);
   serveResources(session.defaultSession);
   registerAiIpc();
+  spell.init(app.getPath('userData'));
   require('./vault-ipc').register({ userDataDir: app.getPath('userData'), isChromeWindow, isPrivateWindow: fromPrivateWindow });
   // Marks the data folder as Harx's, so the Windows uninstaller only ever offers to delete a folder that is ours.
   try { fs.writeFileSync(path.join(app.getPath('userData'), '.harx-browser'), 'Harx browser data\n', { flag: 'wx' }); } catch { /* already there */ }

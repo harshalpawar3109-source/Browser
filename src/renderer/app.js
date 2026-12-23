@@ -23,12 +23,13 @@
   const Groups = window.AuraGroups;
   const Translate = window.AuraTranslate;
   const Passwords = window.AuraPasswords;
+  const Zoom = window.AuraZoom;
 
   // When the chrome is opened outside Electron (e.g. a plain browser preview) keep it working.
   const bridge = window.aura || {
     platform: 'web',
     minimize() {}, toggleMaximize() {}, close() {}, toggleFullscreen() {}, openExternal() {},
-    clearBrowsingData: async () => true, translate: null, vault: null, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
+    clearBrowsingData: async () => true, spell: null, translate: null, vault: null, newWindow: null, privacy: null, sites: null, downloads: null, openDefaultApps() {},
     onWindowState() {}, onOpenTab() {}, onCommand() {},
   };
 
@@ -106,6 +107,12 @@
   let bookmarks = store.get('bookmarks', []);
   let history = store.get('history', []);
   let quickLinks = store.get('quicklinks', DEFAULT_LINKS);
+  let zooms = Zoom.clean(store.get('zooms', {}));
+  const defaultZoom = () => (Number(settings.defaultZoom) > 0 ? Number(settings.defaultZoom) : 1);
+  const applyZoom = (tab) => {
+    tab.zoom = Zoom.levelFor(zooms, tab.url, defaultZoom());
+    if (tab.view && tab.ready) tab.view.setZoomFactor(tab.zoom);
+  };
 
   const saveSettings = () => store.set('settings', settings);
   const saveBookmarks = () => store.set('bookmarks', bookmarks);
@@ -216,7 +223,7 @@
       lastActive: Date.now(),
       groupId: null,
       sleeping: false,
-      zoom: Number(settings.defaultZoom) > 0 ? Number(settings.defaultZoom) : 1,
+      zoom: Zoom.levelFor(zooms, url, defaultZoom()),
     };
     if (typeof index === 'number') tabs.splice(index, 0, tab);
     else tabs.push(tab);
@@ -254,7 +261,7 @@
     const isActive = () => tab.id === activeId;
     wv.addEventListener('dom-ready', () => {
       tab.ready = true;
-      if (tab.zoom !== 1) wv.setZoomFactor(tab.zoom);
+      applyZoom(tab);
       if (isActive()) updateChrome();
     });
     wv.addEventListener('did-start-loading', () => {
@@ -277,7 +284,7 @@
       renderTabs();
       if (isActive()) updateChrome();
     };
-    wv.addEventListener('did-navigate', (e) => { if (Reader.tabId() === tab.id) Reader.close(); Translate.reset(tab); Passwords.navigated(tab); tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); });
+    wv.addEventListener('did-navigate', (e) => { if (Reader.tabId() === tab.id) Reader.close(); Translate.reset(tab); Passwords.navigated(tab); tab.committed = true; tab.favicon = null; Dashboard.recordVisit(e.url); onNavigate(e); applyZoom(tab); if (isActive()) updateChrome(); });
     wv.addEventListener('did-navigate-in-page', onNavigate);
     wv.addEventListener('page-title-updated', (e) => {
       tab.title = e.title || hostOf(tab.url);
@@ -1359,7 +1366,7 @@
 
   /** Clear browsing data for this profile: any of history, cookies (signs you out) and cache. */
   async function clearData(what) {
-    if (what.includes('history')) { history = []; store.set('history', []); }
+    if (what.includes('history')) { history = []; store.set('history', []); zooms = {}; store.set('zooms', zooms); }
     if (what.includes('cookies') || what.includes('cache')) await bridge.clearBrowsingData(Profiles.partition, what.filter((w) => w !== 'history'));
   }
 
@@ -1533,12 +1540,17 @@
   function zoom(dir) {
     const tab = activeTab();
     if (!tab || !tab.view || !tab.ready) return;
-    if (dir === 0) tab.zoom = 1;
+    if (dir === 0) tab.zoom = defaultZoom();
     else {
       const i = ZOOM_STEPS.findIndex((z) => z >= tab.zoom - 0.001);
       tab.zoom = ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, i + dir))];
     }
     tab.view.setZoomFactor(tab.zoom);
+    zooms = Zoom.remember(zooms, tab.url, tab.zoom, defaultZoom());
+    store.set('zooms', zooms);
+    // Other tabs showing the same site follow along.
+    const site = Zoom.siteOf(tab.url);
+    if (site) tabs.forEach((t) => { if (t !== tab && Zoom.siteOf(t.url) === site) { t.zoom = tab.zoom; if (t.view && t.ready) t.view.setZoomFactor(t.zoom); } });
     updateChrome();
   }
 
@@ -1953,6 +1965,8 @@
     if (bridge.downloads) Downloads.init({ bridge: bridge.downloads, toast, icon: Icons.download, onStart: downloadStarted });
     else $('#btn-downloads').hidden = true;
     SettingsPage.init({
+      spell: bridge.spell || null,
+      zoomSites: { count: () => Object.keys(zooms).length, forget: () => { zooms = {}; store.set('zooms', zooms); tabs.forEach(applyZoom); updateChrome(); } },
       openPasswords: bridge.vault ? () => { SettingsPage.close(); Passwords.open(); } : null,
       downloads: bridge.downloads || null,
       sites: bridge.sites || null,

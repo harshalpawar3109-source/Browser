@@ -374,6 +374,8 @@ Privacy & security, Page & site settings, Default browser, Keyboard shortcuts, A
   it was saved for (https only), private windows never save, and pages cannot reach the vault.
   **A forgotten master password cannot be recovered**; the only option is to erase the vault.
   One vault is shared by all profiles. Sign-in boxes inside embedded frames are not handled yet.
+- **Zoom per site and spell-check**: a site you zoom (Ctrl + / −) opens that way next time; Settings → Page & site settings
+  forgets them, switches spell-check off, or picks its language (the dictionary is downloaded once from Google).
 - **Translate page** (globe button in the toolbar, or *Translate this page* / *Translate page to …* in Ctrl K): turns the
   page into your language using Harx's own on-device brain (or your Ollama model). Nothing is sent to a translation
   company. Text is swapped in place, so links and layout stay; code, form fields and `translate="no"` text are left alone.

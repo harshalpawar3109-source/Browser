@@ -142,6 +142,15 @@
       // ---- Page & site settings
       { id: 'zoom', section: 'sites', type: 'select', label: 'Default page zoom', hint: 'new tabs open at this size', options: ZOOM_OPTIONS, get: () => String(s.defaultZoom), set: (v) => set('defaultZoom', Number(v)), keywords: 'font size magnify accessibility larger' },
 
+      { id: 'zoomsites', section: 'sites', type: 'custom', label: 'Zoom remembered per site', hint: 'zoom a site with Ctrl + and − and it opens that way next time', keywords: 'zoom sites remember forget reset', render: () => {
+        const n = ctx.zoomSites.count();
+        return el('div', { class: 'sp-folder' }, [
+          el('span', { 'data-testid': 'zoom-count', text: n ? `${n} site${n === 1 ? '' : 's'} with its own zoom` : 'No sites yet' }),
+          n ? el('button', { class: 'pill-btn ghost', text: 'Forget all', 'data-testid': 'zoom-forget', onclick: () => { ctx.zoomSites.forget(); render(); } }) : null,
+        ]);
+      } },
+      { id: 'spell', section: 'sites', type: 'toggle', label: 'Check spelling as you type', hint: 'underlines mistakes in text boxes on web pages', get: () => spellState.enabled, set: (v) => setSpell({ enabled: v }), keywords: 'spellcheck spelling dictionary language' },
+      { id: 'spelllang', section: 'sites', type: spellState.system ? 'info' : 'select', label: 'Spell-check language', hint: spellState.system ? 'your Mac picks the language itself' : 'the dictionary is downloaded once, from Google’s servers', options: [['', 'Same as this computer'], ...spellState.available.map((c) => [c, langLabel(c)])], get: () => spellState.language, set: (v) => setSpell({ language: v }), keywords: 'spellcheck spelling dictionary language' },
       { id: 'translateto', section: 'sites', type: 'select', label: 'Translate pages into', hint: 'done by Harx’s own brain on this computer; a bigger brain translates better', options: window.AuraTranslate.LANGS.map(([c, n]) => [c, n]), get: () => s.translateTo, set: (v) => set('translateTo', v), keywords: 'language translation translate' },
       { id: 'translateoffer', section: 'sites', type: 'toggle', label: 'Offer to translate pages in other languages', hint: 'a bar asks first; nothing is translated until you say so', get: () => s.translateOffer, set: (v) => set('translateOffer', v), keywords: 'language translation translate offer' },
       { id: 'sitelist', section: 'sites', type: 'custom', label: 'Site permissions', hint: 'sites you have allowed or blocked for notifications, location, camera and microphone; anything not listed asks you first', keywords: 'permissions location camera microphone mic notifications allow block per site exceptions', render: renderSites },
@@ -181,6 +190,17 @@
     }
     render();
   }
+
+  let spellState = { enabled: true, language: '', available: [], system: false };
+  async function refreshSpell(rerender = true) {
+    if (ctx.spell) { try { spellState = (await ctx.spell.get()) || spellState; } catch { /* keep */ } }
+    if (rerender) render();
+  }
+  async function setSpell(patch) {
+    if (ctx.spell) { try { spellState = (await ctx.spell.set(patch)) || spellState; } catch { /* keep */ } }
+    render();
+  }
+  const langLabel = (code) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; } };
 
   function renderClear() {
     const wrap = el('div', { class: 'sp-clear' });
@@ -356,6 +376,7 @@
     refreshPrivacy(true);
     refreshSites(true);
     refreshDownloads(true);
+    refreshSpell(true);
     root.querySelector('.sp-search').focus(); // right away: a delayed focus could steal it from a field you already clicked
   }
   function close() {

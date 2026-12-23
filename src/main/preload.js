@@ -40,6 +40,10 @@ contextBridge.exposeInMainWorld('aura', {
     onOffer: (fn) => ipcRenderer.on('vault:offer', (_e, o) => fn(o)),
     onChanged: (fn) => ipcRenderer.on('vault:changed', (_e, s) => fn(s)),
   },
+  spell: {
+    get: () => ipcRenderer.invoke('spell:get'),
+    set: (patch) => ipcRenderer.invoke('spell:set', patch),
+  },
   newPrivateWindow: () => ipcRenderer.send('win:new-private'),
   onViewFocus: (fn) => ipcRenderer.on('browser:view-focus', (_e, id) => fn(id)),
   onCommand: (fn) => ipcRenderer.on('browser:command', (_e, cmd) => fn(cmd)),
