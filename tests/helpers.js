@@ -21,4 +21,20 @@ async function launch({ profileDir, args: extraArgs = [], env = {} } = {}) {
 const html = (body, title = 'Test page') =>
   `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><title>${title}</title><body>${body}</body>`)}`;
 
-module.exports = { launch, html };
+/** Wait until a tab shows `url` for real: the tab has stopped loading AND its page says it is that address and complete.
+ *  (The tab alone reports the new address a moment before loading starts, which made tests race the page.) */
+async function settled(page, url) {
+  const { expect } = require('@playwright/test');
+  await expect.poll(() => page.evaluate(async (u) => {
+    for (const t of window.__aura.tabs()) {
+      if (t.url !== u || t.loading) continue;
+      const wv = document.querySelector(`[data-testid="webview-${t.id}"]`);
+      try {
+        if (await wv.executeJavaScript('location.href !== "about:blank" && document.readyState === "complete"')) return true;
+      } catch { /* not attached yet */ }
+    }
+    return false;
+  }, url)).toBe(true);
+}
+
+module.exports = { launch, html, settled };

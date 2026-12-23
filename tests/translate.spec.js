@@ -4,7 +4,7 @@
 // request validation, and that a translation can never become markup.
 const http = require('http');
 const { test, expect } = require('@playwright/test');
-const { launch } = require('./helpers');
+const { launch, settled } = require('./helpers');
 const T = require('../src/renderer/translate');
 
 const FR = `<!doctype html><html lang="fr"><head><title>Accueil</title></head><body>
@@ -40,7 +40,7 @@ const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);
   await page.getByTestId('address-bar').press('Enter');
-  await expect.poll(() => page.evaluate((u) => window.__aura.tabs().some((t) => t.url === u && !t.loading), url)).toBe(true);
+  await settled(page, url);
 };
 const inPage = (page, code) => page.evaluate((c) => document.querySelector('webview:not(.hidden)').executeJavaScript(c), code);
 const text = (page, id) => inPage(page, `document.getElementById('${id}').textContent`);

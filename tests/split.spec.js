@@ -2,7 +2,7 @@
 // limits), how the pair ends, and that sleeping tabs leave it alone.
 const http = require('http');
 const { test, expect } = require('@playwright/test');
-const { launch } = require('./helpers');
+const { launch, settled } = require('./helpers');
 
 async function serve() {
   const hits = {};
@@ -14,7 +14,6 @@ async function serve() {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   return { server, hits, base: `http://127.0.0.1:${server.address().port}` };
 }
-const settled = (page, url) => expect.poll(() => page.evaluate((u) => window.__aura.tabs().some((t) => t.url === u && !t.loading), url)).toBe(true);
 const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);

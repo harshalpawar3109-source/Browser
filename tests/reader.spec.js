@@ -2,7 +2,7 @@
 // script may run in the reader), links, size / font / tone settings and the ways the reader closes.
 const http = require('http');
 const { test, expect } = require('@playwright/test');
-const { launch } = require('./helpers');
+const { launch, settled } = require('./helpers');
 const R = require('../src/renderer/reader');
 
 const PARA = 'Banks move money between ledgers in batches, and every batch needs to balance before the day can close, which is why reconciliation is the quiet backbone of a payment system. ';
@@ -34,7 +34,7 @@ const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);
   await page.getByTestId('address-bar').press('Enter');
-  await expect.poll(() => page.evaluate((u) => window.__aura.tabs().some((t) => t.url === u && !t.loading), url)).toBe(true);
+  await settled(page, url);
 };
 const inReader = (page, code) => page.evaluate((c) => document.querySelector('#reader-view').executeJavaScript(c), code);
 const openReader = async (page) => {

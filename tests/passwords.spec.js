@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { test, expect } = require('@playwright/test');
-const { launch } = require('./helpers');
+const { launch, settled } = require('./helpers');
 const { createVault, originOf, siteFrom, generate } = require('../src/main/vault');
 
 const MASTER = 'correct horse battery';
@@ -142,7 +142,7 @@ async function serve() {
 const go = async (page, url) => {
   await page.getByTestId('address-bar').fill(url);
   await page.getByTestId('address-bar').press('Enter');
-  await expect.poll(() => page.evaluate((u) => window.__aura.tabs().some((t) => t.url === u && !t.loading), url)).toBe(true);
+  await settled(page, url);
 };
 const inPage = (page, code) => page.evaluate((c) => document.querySelector('webview:not(.hidden)').executeJavaScript(c), code);
 const openManager = (page) => page.evaluate(() => window.__aura.passwords.open());
@@ -166,6 +166,8 @@ const signIn = async (page, user, pass) => {
     wv.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
   });
   await expect.poll(() => inPage(page, 'location.pathname')).toBe('/home');
+  // Give the keyboard back to the browser window; a key press could hang if it stayed with the page on a slow machine.
+  await page.evaluate(() => document.querySelector('webview:not(.hidden)').blur());
 };
 const addEntry = (page, site, username, password) => page.evaluate(([s, u, p]) => window.aura.vault.save({ site: s, username: u, password: p }), [site, username, password]);
 

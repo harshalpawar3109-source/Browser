@@ -2,7 +2,7 @@
 // many times each page is fetched so "loads again when you click it" is checked for real.
 const http = require('http');
 const { test, expect } = require('@playwright/test');
-const { launch } = require('./helpers');
+const { launch, settled } = require('./helpers');
 const Sleep = require('../src/renderer/sleep');
 
 const MIN = 60000;
@@ -23,7 +23,7 @@ const go = async (page, url) => {
   await page.getByTestId('btn-new-tab').click();
   await page.getByTestId('address-bar').fill(url);
   await page.getByTestId('address-bar').press('Enter');
-  await expect.poll(() => page.evaluate((u) => window.__aura.tabs().some((t) => t.url === u && !t.loading), url)).toBe(true);
+  await settled(page, url);
 };
 const tabs = (page) => page.evaluate(() => window.__aura.tabs());
 const sweep = (page, minutesLater) => page.evaluate((m) => window.__aura.sleep.sweep(Date.now() + m * 60000), minutesLater);
